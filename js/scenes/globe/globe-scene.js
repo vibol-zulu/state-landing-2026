@@ -69,6 +69,7 @@ export function createGlobeScene({ root, scroll, toast }) {
   let overGlobe = false;
   let interactive = true;
   let pointer = null;                     // last mouse position { x, y } for the label
+  let ukJumped = false;                   // the UK was clicked: show the section 2 "scroll down" hint on arrival
   let labelHidden = false;                // hide the label after a click until the hovered country changes
   let debug = '';
 
@@ -156,7 +157,13 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Section 2 text fades in once the UK has landed.
     reveal(ukIntroEl, scroll.between(...TIMELINE.ukIntro));
     reveal(ukOutroEl, scroll.between(...TIMELINE.ukOutro));
-    ukHintEl.style.opacity = scroll.between(...TIMELINE.ukHint) * (1 - scroll.between(...TIMELINE.ukHintOut));
+
+    // Section 2 "scroll down" hint: only after a click on the UK. The glide
+    // stops on the landed frame, so the hint says there is more below. It goes
+    // as soon as the page is scrolled away from that frame (or the glide is cut short).
+    if (ukJumped && scroll.autoTag !== 'uk' &&
+        Math.abs(scroll.y - scroll.at(...TIMELINE.landed)) > CONFIG.hintLeave) ukJumped = false;
+    ukHintEl.classList.toggle('show', ukJumped && scroll.autoTag !== 'uk');
 
     if (!interactive) hovered = null;
     updateCursor();
@@ -524,6 +531,7 @@ export function createGlobeScene({ root, scroll, toast }) {
     if (!hit) return;
     if (HOTSPOTS[hit.id].action === 'jump') {
       toast.hide();
+      ukJumped = true;
       // Ease-out so the glide moves the moment the UK is clicked.
       scroll.scrollTo(scroll.at(...TIMELINE.landed), CONFIG.jumpDuration, 'uk', (t) => easeOut(t, CONFIG.jumpEase));
     } else {

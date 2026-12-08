@@ -274,9 +274,12 @@
   height: 14px;
   animation: bounce 1.6s ease-in-out infinite;
 }
-/* The same hint again in section 2: shows once the first half of the headline
-   is in, and goes as the second half arrives (TIMELINE.ukHint / ukHintOut). */
-.uk-hint { opacity: 0; }
+/* The same hint again in section 2, but only after a click on the UK: that
+   glides to the end of section 2 and stops, so this says there is more below.
+   Shown and hidden from globe-scene.js. Not on phones (no clickable globe there). */
+.uk-hint { opacity: 0; transition: opacity 0.3s ease; }
+.uk-hint.show { opacity: 1; transition: opacity 0.6s ease 0.2s; }
+@media (max-width: 600px) { .uk-hint { display: none; } }
 @keyframes bounce {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(6px); }
