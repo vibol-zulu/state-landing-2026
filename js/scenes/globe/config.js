@@ -30,6 +30,8 @@ export const TIMELINE = {
   ukSoften:    [['uk', 0.27], ['uk', 0.42]],       // soften the UK outline, just ahead of the text
   ukIntro:     [['uk', 0.30], ['uk', 0.51]],       // 1. citizens animation + first half of the headline fade in (left)
   ukLink:      [['uk', 0.51], ['uk', 0.72]],       // 2. pink dashed line draws from the citizens across to the reps
+  ukHint:      [['uk', 0.45], ['uk', 0.51]],       //    "scroll down" fades in as the first half settles…
+  ukHintOut:   [['uk', 0.62], ['uk', 0.69]],       //    …and out again just before the second half arrives
   ukOutro:     [['uk', 0.69], ['uk', 0.90]],       // 3. reps animation + second half of the headline fade in (right),
                                                    //    starting as the line comes down to land
   ukFadeOut:   [['uk', 0.56], ['uk', 1.00]],       // the UK map slowly fades away while it keeps zooming in
@@ -51,6 +53,8 @@ export const TIMELINE_PHONE = {
   ukSoften:    [['uk', 0.19], ['uk', 0.36]],
   ukIntro:     [['uk', 0.22], ['uk', 0.46]],
   ukLink:      [['uk', 0.46], ['uk', 0.69]],
+  ukHint:      [['uk', 0.40], ['uk', 0.46]],
+  ukHintOut:   [['uk', 0.59], ['uk', 0.66]],       // gone before the second block fades in over the same spot
   ukOutro:     [['uk', 0.66], ['uk', 0.89]],
   ukFadeOut:   [['uk', 0.51], ['uk', 1.00]],
   landed:      ['uk', 0.91],

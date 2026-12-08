@@ -23,7 +23,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   const introEl = root.querySelector('.intro');   // headline + how-to text
   const introTextEl = introEl.querySelector('.intro-text');
   const cardsEl = introEl.querySelector('.discussions');   // example discussion cards (may be hidden)
-  const hintEl = root.querySelector('.scroll-hint');
+  const hintEl = root.querySelector('.scroll-hint');          // section 1
+  const ukHintEl = root.querySelector('.uk-hint');            // section 2
   const labelEl = root.querySelector('.map-label');    // hover country name
   const ukIntroEl = root.querySelector('.uk-intro');   // section 2 image + first half of the headline
   const ukOutroEl = root.querySelector('.uk-outro');   // section 2 second animation + second half of the headline
@@ -155,6 +156,7 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Section 2 text fades in once the UK has landed.
     reveal(ukIntroEl, scroll.between(...TIMELINE.ukIntro));
     reveal(ukOutroEl, scroll.between(...TIMELINE.ukOutro));
+    ukHintEl.style.opacity = scroll.between(...TIMELINE.ukHint) * (1 - scroll.between(...TIMELINE.ukHintOut));
 
     if (!interactive) hovered = null;
     updateCursor();

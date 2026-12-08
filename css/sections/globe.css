@@ -254,7 +254,8 @@
   .uk-intro .intro-img, .uk-outro .intro-img { width: min(200px, 56vw); margin: 0 auto 8px; }
 }
 
-/* "scroll down" hint, bottom centre. Fades out as scrolling starts. */
+/* "scroll down" hint, bottom centre. Fades out as scrolling starts.
+   Section 2 has one too (.uk-hint, below). */
 .scroll-hint {
   position: absolute;
   left: 50%;
@@ -273,6 +274,9 @@
   height: 14px;
   animation: bounce 1.6s ease-in-out infinite;
 }
+/* The same hint again in section 2: shows once the first half of the headline
+   is in, and goes as the second half arrives (TIMELINE.ukHint / ukHintOut). */
+.uk-hint { opacity: 0; }
 @keyframes bounce {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(6px); }
