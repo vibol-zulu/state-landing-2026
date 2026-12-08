@@ -1,0 +1,202 @@
+/* ------------------------------------------------------------------
+   Page UI: fixed elements shared by every section.
+   wordmark · progress meter · back-to-start control · toast
+   ------------------------------------------------------------------ */
+
+/* Wordmark, top left */
+.wordmark {
+  position: fixed;
+  top: 24px;
+  left: var(--edge);
+  z-index: 10;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px/1 var(--font);
+  color: var(--line);
+  transition: color 0.25s ease;
+}
+.wordmark::before {            /* small accent square before "state.com" */
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--grey-200);
+  transition: background-color 0.25s ease;
+}
+/* Light version while a dark scene (the video) is behind it. Toggled from main.js. */
+.wordmark.on-dark { color: var(--paper); }
+.wordmark.on-dark::before { background: rgba(247, 243, 239, 0.35); }
+@media (max-width: 600px) {
+  .wordmark { top: 16px; }
+}
+
+/* Sign in, top right (lined up with the wordmark) */
+.signin {
+  position: fixed;
+  top: 18px;
+  right: var(--edge);
+  z-index: 10;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  font: 500 13px/1 var(--font-sans);
+  color: var(--line);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.signin:hover {
+  background: var(--pink-deep);
+  border-color: var(--pink-deep);
+  color: var(--paper);
+}
+.signin:focus-visible { outline: 2px solid var(--pink-deep); outline-offset: 2px; }
+/* Light version over the video (toggled with the wordmark in main.js) */
+.signin.on-dark { border-color: var(--paper); color: var(--paper); }
+.signin.on-dark:hover { border-color: var(--pink-deep); }
+@media (max-width: 600px) {
+  .signin { top: 10px; }
+}
+
+/* Scroll progress meter, right edge */
+.progress {
+  position: fixed;
+  right: var(--edge);
+  top: 50%;
+  z-index: 10;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.progress-track {
+  position: relative;
+  width: 2px;
+  height: 160px;
+  background: var(--grey-200);
+  overflow: hidden;
+}
+.progress-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--pink-deep);
+  transform-origin: top;
+  transform: scaleY(0);
+}
+@media (max-width: 600px) {
+  .progress-track { height: 110px; }
+}
+
+/* Back-to-start control, bottom right. Shown once the globe is paused. */
+.reset {
+  position: fixed;
+  right: var(--edge);
+  bottom: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.reset.show {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.reset-caption {
+  font: 12px/1 var(--font-sans);
+  text-transform: lowercase;
+  color: var(--grey-500);
+}
+.reset-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--line);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.reset-btn svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+.reset-btn:hover,
+.reset-btn:focus-visible {
+  color: var(--paper);
+  background: var(--pink-deep);
+  border-color: var(--pink-deep);
+  outline: none;
+}
+.reset-btn:hover svg,
+.reset-btn:focus-visible svg {
+  transform: translateY(-2px);
+}
+@media (max-width: 600px) {
+  .reset { bottom: 16px; }
+  .reset-caption { display: none; }
+}
+
+/* Tooltip (used on the back-to-start button; hover / keyboard focus) */
+.tooltip {
+  position: absolute;
+  right: -1px;                 /* line up with the button's right edge */
+  bottom: calc(100% + 10px);
+  padding: 6px 9px;
+  font: 12px/1 var(--font-sans);
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 3px;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.tooltip::after {              /* small arrow pointing at the button */
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 11px;                 /* centred on the 32px button */
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+}
+:hover > .tooltip,
+:focus-visible > .tooltip {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.15s;
+}
+@media (hover: none) {
+  .tooltip { display: none; }
+}
+
+/* Toast: short message shown at a point (e.g. "Coming soon") */
+.toast {
+  position: fixed;
+  z-index: 20;
+  transform: translate(-50%, calc(-100% - 14px));
+  padding: 6px 10px;
+  font: 13px/1.2 var(--font);
+  color: var(--bg);
+  background: var(--line);
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.toast.show { opacity: 1; }

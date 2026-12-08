@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>STATE Landing</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/sections/globe.css">
+  <link rel="stylesheet" href="css/sections/video.css">
+</head>
+<body>
+
+  <!-- ============ Page UI (fixed, shared by all sections) ============ -->
+  <p class="wordmark">state.com</p>
+  <button class="signin" type="button">Sign in</button>
+
+  <div class="progress" aria-hidden="true">
+    <div class="progress-track"><div class="progress-fill"></div></div>
+  </div>
+
+  <div class="reset" aria-hidden="true">
+    <span class="reset-caption">Globe paused</span>
+    <button class="reset-btn" type="button" tabindex="-1" aria-label="Back to start">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 15l6-6 6 6"/>
+      </svg>
+      <span class="tooltip" aria-hidden="true">back to start</span>
+    </button>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <main>
+    <!-- ============ Scene: globe → UK ============
+         One pinned stage (canvas + text) animated across two sections.
+         --length = how many screen heights of scrolling each section gets. -->
+    <div class="scene" data-scene="globe">
+      <div class="scene-stage">
+        <canvas class="globe-canvas"></canvas>
+        <div class="map-label" aria-hidden="true"></div>
+
+        <!-- Section 1: campaign card pinned to the UK (follows it as the globe turns) -->
+        <article class="uk-card" aria-hidden="true">
+          <header class="uk-card-head">
+            <h3 class="uk-card-title">Firms that replace entry-level jobs with AI should pay a tax to fund youth training</h3>
+            <span class="uk-card-age">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="3"/></svg>19d
+            </span>
+          </header>
+          <p class="uk-card-place">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>London
+          </p>
+          <p class="uk-card-text">Artificial intelligence is changing the jobs market fast, and young people are paying the price first&hellip; <span class="uk-card-more">See more</span></p>
+          <img class="uk-card-img" src="images/card-youth-jobs.jpg" alt="" width="800" height="520" loading="lazy">
+          <footer class="uk-card-foot">
+            <span class="uk-card-stat">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>23
+            </span>
+            <span class="uk-card-stat">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>257
+            </span>
+            <span class="uk-card-people">
+              <span class="uk-card-avatar">AK</span><span class="uk-card-avatar">JM</span><span class="uk-card-avatar">RS</span>
+            </span>
+            <svg class="uk-card-add" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+          </footer>
+        </article>
+        <div class="intro">
+          <img class="intro-img" src="images/intro-people.png" alt="A row of people from different backgrounds talking, with pink squares rising above them" width="1000" height="376">
+          <h1 class="headline">State turns collective voices into clear insights and delivers them to the right decision makers.</h1>
+          <p class="intro-text">Scroll down to see how it works</p>
+        </div>
+        <div class="scroll-hint">
+          <span>scroll down</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </div>
+
+        <!-- Section 2: headline + postcode search, fades in once we land on the UK -->
+        <div class="uk-intro" inert>
+          <img class="intro-img" src="images/uk-representatives.png" alt="Members of the public talking with representatives in suits, with pink squares rising above them" width="1000" height="376">
+          <h2 class="headline">Every region and every constituency, mapped to the representatives who can make change.</h2>
+          <form class="postcode-form" novalidate>
+            <input class="postcode-input" type="text" name="postcode" placeholder="Your postcode"
+                   aria-label="Your postcode" autocomplete="postal-code" autocapitalize="characters" spellcheck="false">
+            <button class="postcode-btn" type="submit">Find your MP</button>
+          </form>
+          <!-- Placeholders for upcoming scroll events; each appears in turn (TIMELINE.events) -->
+          <ul class="uk-events">
+            <li>Scroll interaction 1</li>
+            <li>Scroll interaction 2</li>
+            <li>Scroll interaction 3</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Section 1: interactive globe -->
+      <section class="scene-section" data-section="globe" style="--length: 2" aria-label="Interactive globe"></section>
+      <!-- Section 2: UK map -->
+      <section class="scene-section" data-section="uk" style="--length: 3" aria-label="UK map"></section>
+    </div>
+
+    <!-- ============ Scene: scroll-scrubbed video ============
+         Full-screen video frames; scrolling plays it forwards / backwards. -->
+    <div class="scene" data-scene="video">
+      <div class="scene-stage">
+        <canvas class="video-canvas" aria-label="Tilt-shift film of people gathering in a city park" role="img"></canvas>
+        <div class="video-scrim" aria-hidden="true"></div>
+        <div class="video-intro">
+          <h2 class="video-title">It Starts with you.</h2>
+          <p class="video-text">From potholes on your street to NHS policy, discuss and shape what happens next</p>
+        </div>
+      </div>
+      <!-- Section 3: video -->
+      <section class="scene-section" data-section="video" style="--length: 3" aria-label="Video"></section>
+    </div>
+
+    <!-- ============ Add new scenes / sections below ============ -->
+
+  </main>
+
+  <!-- Map libraries (globals: d3, topojson) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-simplify@3.0.3/dist/topojson-simplify.min.js"></script>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

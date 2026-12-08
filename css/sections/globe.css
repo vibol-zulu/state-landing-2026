@@ -1,0 +1,279 @@
+/* ------------------------------------------------------------------
+   Scene: globe → UK
+   Section 1 (globe): headline, "scroll down" hint, interactive globe
+   Section 2 (uk):    the canvas zooms into the UK
+   ------------------------------------------------------------------ */
+
+.globe-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Touch: vertical swipes scroll the page, horizontal swipes turn the globe. */
+  touch-action: pan-y;
+}
+.globe-canvas.grab { cursor: grab; }
+.globe-canvas.grabbing { cursor: grabbing; }
+.globe-canvas.hover { cursor: pointer; }
+
+/* Country name that follows the pointer over hover countries. */
+.map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 6px 9px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 12px/1 var(--font-sans);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  /* x/y set from JS; sits above the pointer, centred */
+  transform: translate(calc(var(--x, 0px) - 50%), calc(var(--y, 0px) - 100% - 14px));
+}
+.map-label::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+}
+.map-label.show { opacity: 1; }
+
+/* Campaign card pinned to the UK. Position + opacity set from JS each frame. */
+.uk-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 240px;
+  padding: 12px;
+  border: 1px solid var(--grey-200);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgba(30, 27, 23, 0.06);
+  font-family: var(--font-sans);
+  color: var(--ink);
+  pointer-events: none;      /* the globe underneath stays draggable */
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.uk-card svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
+.uk-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.uk-card-title {
+  flex: 1;
+  margin: 0;
+  font: 700 13px/1.3 var(--font-sans);
+}
+.uk-card-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--grey-100);
+  font-size: 11px;
+  color: var(--grey-500);
+}
+.uk-card-age svg { font-size: 10px; }
+.uk-card-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--grey-500);
+}
+.uk-card-text {
+  margin: 8px 0 0;
+  font: 300 11px/1.5 var(--font-sans);
+  color: var(--grey-500);
+}
+.uk-card-more { font-weight: 600; color: var(--pink-deep); }
+.uk-card-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  margin-top: 10px;
+  border-radius: 5px;
+}
+.uk-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--grey-500);
+}
+.uk-card-stat { display: inline-flex; align-items: center; gap: 4px; }
+.uk-card-stat svg { font-size: 14px; }
+.uk-card-people { display: flex; margin-left: auto; }
+.uk-card-avatar {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: -5px;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  background: var(--grey-200);
+  font-size: 7px;
+  font-weight: 700;
+  color: var(--grey-500);
+}
+.uk-card-add { font-size: 16px; color: var(--ink); }
+@media (max-width: 600px) {
+  .uk-card { width: 190px; padding: 10px; }
+  .uk-card-title { font-size: 11px; }
+  .uk-card-text { display: none; }
+}
+
+/* Intro: headline + how-to text, top left under the wordmark.
+   Fades out as scrolling starts. */
+.intro {
+  position: absolute;
+  top: 68px;
+  left: var(--edge);
+  max-width: min(460px, 38vw);
+  pointer-events: none;
+}
+.intro-img {
+  display: block;
+  width: min(200px, 55%);   /* wide image: keeps the people the same size as before */
+  height: auto;
+  margin: 24px 0 12px;
+}
+.headline {
+  margin: 0;
+  font: 400 clamp(26px, 3vw, 42px)/1.1 var(--font-serif);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--line);
+}
+.intro-text {
+  max-width: 34ch;
+  margin: 16px 0 0;
+  font: 400 14px/1.5 var(--font-sans);
+  color: var(--grey-500);
+  text-wrap: pretty;
+}
+@media (max-width: 600px) {
+  .intro { top: 48px; max-width: 80vw; }
+  .intro-img { margin: 12px 0 8px; }
+  .headline { font-size: 22px; }
+  .intro-text { margin-top: 10px; font-size: 13px; }
+}
+
+/* Section 2: headline + postcode search, same spot as the intro.
+   Fades in once the UK map has landed (see TIMELINE.ukIntro). */
+.uk-intro {
+  position: absolute;
+  top: 68px;
+  left: var(--edge);
+  max-width: min(460px, 38vw);
+  opacity: 0;
+}
+.postcode-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 24px;
+}
+.postcode-input,
+.postcode-btn {
+  height: 48px;
+  border-radius: 3px;
+  font: 400 15px/1 var(--font-sans);
+}
+.postcode-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 300px;
+  padding: 0 14px;
+  border: 1px solid var(--grey-150);
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.postcode-input::placeholder { color: var(--grey-500); }
+.postcode-input:focus { border-color: var(--grey-500); }
+.postcode-btn {
+  flex: none;
+  padding: 0 20px;
+  border: 0;
+  background: var(--pink-deep);
+  color: var(--paper);
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.postcode-btn:hover { filter: brightness(0.92); }
+.postcode-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.uk-events {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.uk-events li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--grey-200);
+  font: 400 15px/1.3 var(--font-sans);
+  color: var(--ink);
+  opacity: 0;                 /* revealed from JS as you scroll */
+}
+.uk-events li:last-child { border-bottom: 1px solid var(--grey-200); }
+.uk-events li::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--pink-deep);
+}
+@media (max-width: 600px) {
+  .uk-events { margin-top: 16px; }
+  .uk-events li { padding: 9px 0; font-size: 13px; }
+}
+@media (max-width: 600px) {
+  .uk-intro { top: 48px; max-width: none; right: var(--edge); }
+  .postcode-form { margin-top: 14px; }
+  .postcode-input, .postcode-btn { height: 44px; font-size: 14px; }
+}
+
+/* "scroll down" hint, bottom centre. Fades out as scrolling starts. */
+.scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font: 400 12px/1 var(--font-sans);
+  color: var(--pink-deep);
+  pointer-events: none;
+}
+.scroll-hint svg {
+  width: 14px;
+  height: 14px;
+  animation: bounce 1.6s ease-in-out infinite;
+}
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint svg { animation: none; }
+}

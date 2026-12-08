@@ -1,0 +1,43 @@
+/* ------------------------------------------------------------------
+   Base page + scroll layout.
+
+   A "scene" is a pinned (sticky) stage that stays on screen while the
+   sections inside it scroll past. Each section's scroll length is set
+   with --length (in screen heights). See README.md.
+   ------------------------------------------------------------------ */
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+}
+
+.scene {
+  position: relative;
+}
+
+/* Pinned for as long as the scene's sections are scrolling past. */
+.scene-stage {
+  position: sticky;
+  top: 0;
+  z-index: 1;               /* above its (empty) sections */
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Sections only provide scroll length; the stage does the drawing. */
+.scene-section {
+  height: calc(var(--length, 1) * 100vh);
+  pointer-events: none;
+}
+
+/* Optional timing readout: add ?debug to the URL. */
+.debug {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 100;
+  font: 12px/1.4 ui-monospace, Menlo, monospace;
+  color: #666;
+  white-space: pre;
+  pointer-events: none;
+}

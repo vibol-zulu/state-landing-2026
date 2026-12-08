@@ -1,0 +1,52 @@
+/* ------------------------------------------------------------------
+   Design tokens: fonts + colours. Everything else reads from these.
+   ------------------------------------------------------------------ */
+
+/* Mulish (local, variable weight 200–1000) */
+@font-face {
+  font-family: 'Mulish';
+  src: url('../fonts/Mulish/Mulish-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mulish';
+  src: url('../fonts/Mulish/Mulish-Italic-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 1000;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  /* Colour primitives (14 base colours) */
+  --paper:       #F7F3EF;
+  --surface:     #FCFAF6;
+  --ink:         #1E1B17;
+  --green:       #1E7A46;
+  --blue:        #2D6A9F;
+  --grey-100:    #EBEBEB;
+  --grey-150:    #E8E8E8;
+  --grey-200:    #E6E4E0;
+  --grey-500:    #6A665C;
+  --pink-bright: #FF1479;
+  --pink-deep:   #C01059;
+  --pink-tint:   #F4E2E1;
+  --red-base:    #C93A28;
+  --red-tint:    #FBEAE7;
+
+  /* Roles */
+  --bg:   var(--paper);
+  --line: var(--ink);
+
+  /* Fonts */
+  --font:       'IBM Plex Mono', ui-monospace, Menlo, monospace;  /* labels, UI */
+  --font-sans:  'Mulish', system-ui, -apple-system, sans-serif;   /* small copy */
+  --font-serif: Georgia, 'Times New Roman', serif;                /* headlines (system font) */
+
+  /* Layout */
+  --edge: 28px;            /* distance of page UI from the screen edges */
+}
+@media (max-width: 600px) {
+  :root { --edge: 16px; }
+}

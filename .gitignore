@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+
+# Claude Code personal settings (launch.json is shared and kept)
+.claude/settings.local.json
+
+# Local env / secrets
+.env
+.env.*
+
+# Source files (PSDs, After Effects, AI clips, raw exports). They stay on the
+# designer's computer. The site only uses the finished copies in media/.
+Media_Assets/
+
+# Reference images collected for the design (other people's work). Not for the repo.
+EART_References/
