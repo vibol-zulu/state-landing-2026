@@ -29,4 +29,15 @@ export const FRAMES = {
   phoneMax: 1280,                              // phones/tablets (touch screens) load at most this set, to save data
   ext: 'jpg',
   parallel: 6,                                 // frames downloading at once
+
+  // Weak connections: show one still frame instead of downloading the whole
+  // clip (5–11 MB). The still frame is fetched first and its download is timed;
+  // if that is slow, or the browser says data saver is on, the rest is never
+  // loaded and section 3 holds that one picture.
+  // To try it: add ?video=still to the address (?video=full forces the clip).
+  still: {
+    frame: 0,                                  // which frame is the still (0 = the opening frame)
+    minKbps: 1500,                             // slower than this (kilobits per second) counts as weak; 0 = never
+    slowTypes: ['slow-2g', '2g', '3g'],        // connection types that count as weak (only Chrome/Android report one)
+  },
 };

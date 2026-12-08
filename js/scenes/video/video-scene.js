@@ -8,6 +8,10 @@
 // Frames load in the background once the page is ready: first and last
 // frame, then a spread across the clip, then the gaps, so scrubbing works
 // early on (showing the nearest loaded frame) and gets smoother as more arrive.
+//
+// Weak connections get one still frame instead of the clip (FRAMES.still in
+// ./config.js): the first frame's download is timed, and if it is slow the
+// rest is never loaded.
 // ---------------------------------------------------------------------------
 
 import { TIMELINE, FRAMES } from './config.js';
@@ -26,6 +30,8 @@ export function createVideoScene({ root, scroll }) {
   let loadId = 0;            // bumps when the set changes, to drop stale loads
   let drawn = -1;            // frame currently on the canvas
   let loaded = 0;
+  let weak = null;           // weak connection (still frame only)? null = not known yet
+  let weakWhy = '';          // how that was decided, for the ?debug readout
   let debug = '';
 
   async function init() {
@@ -69,7 +75,8 @@ export function createVideoScene({ root, scroll }) {
     const frame = nearestLoaded(target);
     if (frame !== -1 && frame !== drawn) draw(frame);
 
-    debug = `video frame ${target}/${FRAMES.count - 1}  loaded ${loaded}`;
+    debug = `video frame ${target}/${FRAMES.count - 1}  loaded ${loaded}` +
+      (weak === null ? '' : `  ${weak ? 'still image' : 'full clip'} (${weakWhy})`);
   }
 
   // Bullet points: each fades + rises in during its share of TIMELINE.events.
@@ -133,24 +140,85 @@ export function createVideoScene({ root, scroll }) {
     loaded = 0;
     drawn = -1;
 
-    const queue = loadOrder(FRAMES.count);
-    const next = () => {
-      if (id !== loadId || !queue.length) return;
-      const i = queue.shift();
-      const img = new Image();
-      img.decoding = 'async';
-      img.fetchPriority = 'low';
-      img.src = `${set}/${String(i).padStart(3, '0')}.${FRAMES.ext}`;
-      img.decode()
-        .then(() => {
-          if (id !== loadId) return;
-          frames[i] = img;
-          loaded++;
-        })
-        .catch(() => {})     // a missing frame is skipped; neighbours fill in
-        .finally(next);
+    const url = (i) => `${set}/${String(i).padStart(3, '0')}.${FRAMES.ext}`;
+    const keep = (i, img) => {
+      if (id !== loadId) return;
+      frames[i] = img;
+      loaded++;
     };
-    for (let k = 0; k < FRAMES.parallel; k++) next();
+
+    // The rest of the clip, a few frames at a time.
+    const loadRest = (skip) => {
+      const queue = loadOrder(FRAMES.count).filter((i) => i !== skip);
+      const next = () => {
+        if (id !== loadId || !queue.length) return;
+        const i = queue.shift();
+        const img = new Image();
+        img.decoding = 'async';
+        img.fetchPriority = 'low';
+        img.src = url(i);
+        img.decode()
+          .then(() => keep(i, img))
+          .catch(() => {})     // a missing frame is skipped; neighbours fill in
+          .finally(next);
+      };
+      for (let k = 0; k < FRAMES.parallel; k++) next();
+    };
+
+    // The still frame goes first. Unless the answer is already known, its
+    // download is timed to tell whether the connection can take the whole clip.
+    const still = FRAMES.still.frame;
+    if (weak === null) [weak, weakWhy] = knownWeak();
+    const timed = weak === null;
+    loadTimed(url(still), timed)
+      .then(({ img, kbps }) => {
+        keep(still, img);
+        if (!timed || id !== loadId) return;
+        weak = kbps < FRAMES.still.minKbps;
+        weakWhy = `${Math.round(kbps)} kbps`;
+      })
+      .catch(() => {
+        if (timed) { weak = false; weakWhy = 'not measured'; }
+        return true;           // the still frame did not arrive: try it again with the rest
+      })
+      .then((retry) => {
+        if (id === loadId && !weak) loadRest(retry ? -1 : still);
+      });
+  }
+
+  // Is the connection weak, going by what is known up front? [true/false/null, why]
+  //   ?video=still / ?video=full in the address: forced, for testing
+  //   data saver on, or a slow connection type (only some browsers report these)
+  // null = not known: time a download instead.
+  function knownWeak() {
+    const forced = new URLSearchParams(location.search).get('video');
+    if (forced === 'still') return [true, 'forced'];
+    if (forced === 'full') return [false, 'forced'];
+    const c = navigator.connection;
+    if (c?.saveData) return [true, 'data saver'];
+    if (c && FRAMES.still.slowTypes.includes(c.effectiveType)) return [true, c.effectiveType];
+    if (!FRAMES.still.minKbps) return [false, 'check off'];
+    return [null, ''];
+  }
+
+  // Loads one frame and works out how fast it came. `fresh` fetches it from
+  // the network even if the browser has a saved copy, which would say nothing
+  // about the connection.
+  async function loadTimed(src, fresh) {
+    const start = performance.now();
+    const res = await fetch(src, { cache: fresh ? 'reload' : 'default' });
+    if (!res.ok) throw new Error(res.status);
+    const blob = await res.blob();
+    let ms = performance.now() - start;
+    // The browser's own timing is better: it leaves out time this page was busy.
+    const entry = performance.getEntriesByName(res.url, 'resource').pop();
+    if (entry && entry.responseEnd > 0) ms = entry.responseEnd - (entry.requestStart || entry.startTime);
+
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = URL.createObjectURL(blob);
+    await img.decode();
+    return { img, kbps: (blob.size * 8) / Math.max(ms, 1) };   // bytes × 8 ÷ ms = kilobits per second
   }
 
   return { name: 'video', init, resize, update, status };

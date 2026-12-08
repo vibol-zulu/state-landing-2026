@@ -48,6 +48,7 @@ js/
   scenes/video/
     config.js              Video timing + frame settings
     video-scene.js         Loads frames, draws the one matching the scroll position
+                           (one still frame only on weak connections)
   scenes/mp-link/
     config.js              Timing + settings for the line from section 2 to section 3
     mp-link.js             Draws the dashed line from the right headline to the
@@ -66,6 +67,17 @@ experiments/               Parked ideas (e.g. UK map layers)
 
 `Media_Assets/` holds the source files (PSDs, raw exports) and is not in the repo.
 The site only uses the finished copies in `media/`.
+
+### Weak connections (section 3 video)
+
+The section 3 video is 5–11 MB of frames. On a weak connection the page shows
+one still frame instead and never loads the rest. It decides by timing the
+download of the first frame; it also goes straight to the still if the browser
+reports data saver or a slow connection type. Settings: `FRAMES.still` in
+`js/scenes/video/config.js`.
+
+To try it, add `?video=still` to the address (`?video=full` forces the clip).
+With `?debug`, the readout says which one is in use and why.
 
 ## How scrolling works
 
