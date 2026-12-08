@@ -91,11 +91,12 @@
   .progress-track { height: 110px; }
 }
 
-/* Back-to-start control, bottom right. Shown once the globe is paused. */
+/* Back-to-start control, bottom right. Shown once the globe is paused.
+   --stop (set from JS) lifts it so it stops just above the footer's bottom line. */
 .reset {
   position: fixed;
   right: var(--edge);
-  bottom: 24px;
+  bottom: max(24px, calc(var(--stop, -99px) + 12px));
   z-index: 10;
   display: flex;
   align-items: center;
@@ -146,7 +147,7 @@
   transform: translateY(-2px);
 }
 @media (max-width: 600px) {
-  .reset { bottom: 16px; }
+  .reset { bottom: max(16px, calc(var(--stop, -99px) + 8px)); }
   .reset-caption { display: none; }
 }
 
@@ -200,3 +201,43 @@
   transition: opacity 0.25s ease;
 }
 .toast.show { opacity: 1; }
+
+/* Postcode search: text box + "Find your MP" button (section 3 and the footer) */
+.postcode-form {
+  display: flex;
+  gap: 8px;
+}
+.postcode-input,
+.postcode-btn {
+  height: 48px;
+  border-radius: 3px;
+  font: 400 15px/1 var(--font-sans);
+}
+.postcode-input {
+  box-sizing: border-box;      /* same height as the button, border included */
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 300px;
+  padding: 0 14px;
+  border: 1px solid var(--grey-150);
+  background: var(--surface);
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.postcode-input::placeholder { color: var(--grey-500); }
+.postcode-input:focus { border-color: var(--grey-500); }
+.postcode-btn {
+  flex: none;
+  padding: 0 20px;
+  border: 0;
+  background: var(--pink-deep);
+  color: var(--paper);
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.postcode-btn:hover { filter: brightness(0.92); }
+.postcode-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .postcode-input, .postcode-btn { height: 44px; font-size: 14px; }
+}

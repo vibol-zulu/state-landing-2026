@@ -1,0 +1,19 @@
+/* ------------------------------------------------------------------
+   Scene: Westminster
+   Section 4 (westminster): full-screen picture of Parliament
+   ------------------------------------------------------------------ */
+
+/* The picture fills the stage and crops to fit. */
+.westminster-bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+/* Phones: the tall crop keeps the clock tower and the crowd in view. */
+@media (max-width: 600px) {
+  .westminster-bg { object-position: 88% center; }
+}

@@ -26,11 +26,20 @@ css/
   ui.css                   Page UI: wordmark, progress, back-to-start, tooltip, toast
   sections/globe.css       Globe scene: canvas, headline, scroll hint
   sections/video.css       Video scene: full-screen canvas
+  sections/discussions.css Example discussion cards, bottom left in section 1
+  sections/mp-link.css     Line from section 2 to the "Find your MP" button, and the button's glow
+  sections/westminster.css Westminster scene: full-screen picture
+  sections/spotlight.css   Spotlight scene: dark background, headline
+  sections/footer.css      Footer
 js/
   main.js                  Entry point: wires everything up, runs the frame loop
   core/scroll.js           Scroll engine: section progress + smoothed scrolling
   core/utils.js            Small helpers (lerp, easing, cssVar…)
   ui/                      Page UI behaviour (progress, back-to-start, toast)
+  ui/keyed-video.js        Shows a white-background video as a cut-out (section 2 people)
+  ui/card-cycle.js         Shows a stack of cards one at a time (section 1 discussion cards)
+  ui/footer-menu.js        Folds the footer link lists away on phones (tap a heading to open)
+  ui/play-in-view.js       Plays a looping video only while it is on screen (footer street)
   scenes/globe/
     config.js              Globe scene timings (TIMELINE), colours, settings
     geo.js                 Map data loading, detail levels, culling
@@ -39,12 +48,24 @@ js/
   scenes/video/
     config.js              Video timing + frame settings
     video-scene.js         Loads frames, draws the one matching the scroll position
+  scenes/mp-link/
+    config.js              Timing + settings for the line from section 2 to section 3
+    mp-link.js             Draws the dashed line from the right headline to the
+                           "Find your MP" button, and makes the button glow when it lands
 data/uk-10m.json           Detailed UK outline (Natural Earth 1:10m)
 fonts/Mulish/              Local Mulish font
 images/                    Card + intro images
 media/tiltshift/           Video frames (960, 1280, 1920px wide), made from Media_Assets/
+media/people/              Looping people animations for section 2 (citizens + reps, MP4 + poster)
+media/westminster/         Background picture for section 4 (JPG made from Media_Assets/Westminster/)
+media/footer/              Looping street animation above the footer (MP4 + poster), made from
+                           Media_Assets/Terrace_Houses/Footer_Houses_4.mp4. Its sky is the page
+                           colour (#F7F3EF), so remake it if --paper changes
 experiments/               Parked ideas (e.g. UK map layers)
 ```
+
+`Media_Assets/` holds the source files (PSDs, raw exports) and is not in the repo.
+The site only uses the finished copies in `media/`.
 
 ## How scrolling works
 
@@ -73,9 +94,13 @@ Current sections:
 
 | # | Section | Scene | What happens |
 |---|---------|-------|--------------|
-| 1 | `globe` | globe | Spinning, draggable globe; hover states; turns to face the UK |
-| 2 | `uk`    | globe | Zoom into the UK; rest fades out; UK fill fades in; headline + postcode search; three placeholder bullets appear |
-| 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`) |
+| 1 | `globe` | globe | Spinning, draggable globe; hover states; turns to face the UK. Example discussion cards cycle bottom left |
+| 2 | `uk`    | globe | Zoom into the UK; rest fades out; UK fill fades in; UK centred, zooming in slowly the whole way; citizens animation + first half of the headline fade in on the left; a pink dashed line draws across to the right; reps animation + second half fade in on the right |
+| 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). A dashed line carries on from section 2's right headline to the "Find your MP" button, which glows when the line reaches it (`js/scenes/mp-link/`) |
+| 4 | `westminster` | westminster | Full-screen picture of Parliament. No other content yet |
+| 5 | `map-layers` | map-layers | Empty for now, with a placeholder label |
+| 6 | `spotlight` | spotlight | Dark background (`--ink`) with a headline and sub-title top left |
+| 7 | `footer` | footer | Closing headline with a postcode search, a looping street animation, then the site footer at the bottom (brand, social links, link columns, legal line). Not pinned: a normal block at least one screen tall |
 
 ## Adding a section
 
@@ -93,6 +118,8 @@ scene's timeline.
    </div>
    ```
 2. Add styles in `css/sections/my-scene.css` and link it in `index.html`.
+   If the scene has a dark background, add `data-dark` to its `.scene` element:
+   the wordmark and sign in turn light while it is at the top of the screen.
 3. Create `js/scenes/my-scene/my-scene.js` returning
    `{ init, resize, update(now, dt) }` (see `globe-scene.js`).
 4. Import it in `js/main.js` and add it to `SCENES`.

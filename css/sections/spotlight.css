@@ -1,0 +1,36 @@
+/* ------------------------------------------------------------------
+   Scene: spotlight
+   Section 6 (spotlight): dark background, headline and sub-title
+   ------------------------------------------------------------------ */
+
+[data-scene="spotlight"] .scene-stage {
+  background: var(--ink);      /* #1E1B17 */
+  color: var(--paper);
+}
+
+/* Headline and sub-title, top left (under the wordmark, like section 3). */
+.spotlight-intro {
+  position: absolute;
+  top: var(--headline-top);
+  left: var(--edge);
+  max-width: min(560px, 80vw);
+}
+.spotlight-title {
+  max-width: 9em;              /* breaks after "kept" */
+  margin: 0;
+  font: 400 clamp(32px, 4vw, 56px)/1.05 var(--font-serif);   /* same size as the section 3 title */
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.spotlight-text {
+  max-width: 40ch;
+  margin: 14px 0 0;
+  font: 400 16px/1.5 var(--font-sans);
+  color: rgba(247, 243, 239, 0.7);   /* paper, a little dimmed */
+  text-wrap: pretty;
+}
+
+@media (max-width: 600px) {
+  .spotlight-title { font-size: 30px; }
+  .spotlight-text { margin-top: 10px; font-size: 14px; }
+}

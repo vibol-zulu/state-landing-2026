@@ -5,27 +5,55 @@
 
 import { createScroll } from './core/scroll.js';
 import { createProgressMeter } from './ui/progress.js';
+import { playInView } from './ui/play-in-view.js';
+import { cycleCards } from './ui/card-cycle.js';
+import { footerMenu } from './ui/footer-menu.js';
 import { createBackToStart } from './ui/back-to-start.js';
 import { createToast } from './ui/toast.js';
 import { createGlobeScene } from './scenes/globe/globe-scene.js';
 import { createVideoScene } from './scenes/video/video-scene.js';
+import { createMpLink } from './scenes/mp-link/mp-link.js';
 
 const SETTINGS = {
   smoothing: 0.08,      // scroll easing (lower = softer, higher = snappier)
   resetDuration: 1.8,   // seconds for the glide back to the top
   toastDuration: 1.6,   // seconds a toast stays up
+  cardInterval: 4,      // seconds each discussion card (section 1) stays up
 };
 
 // Core + page UI
 const scroll = createScroll({ smoothing: SETTINGS.smoothing });
 const toast = createToast(document.getElementById('toast'), { duration: SETTINGS.toastDuration });
-const progress = createProgressMeter(document.querySelector('.progress'));
+const progress = createProgressMeter(document.querySelector('.progress'), {
+  hideAt: document.querySelector('.footer-cta'),
+});
 const lightOnDark = [document.querySelector('.wordmark'), document.querySelector('.signin')];
+const darkScenes = [...document.querySelectorAll('.scene[data-dark]')];   // scenes with a dark background
 const backToStart = createBackToStart(document.querySelector('.reset'), {
   onClick: () => {
     toast.hide();
     scroll.scrollTo(0, SETTINGS.resetDuration, 'top');
   },
+  stopAbove: document.querySelector('.footer-base'),
+});
+
+playInView(document.querySelector('.footer-houses'));
+cycleCards(document.querySelector('.discussions'), { interval: SETTINGS.cardInterval });
+
+// Footer postcode search: not wired to data yet, so the button does nothing
+// (this stops the form from reloading the page).
+document.querySelector('.footer-cta .postcode-form')?.addEventListener('submit', (e) => e.preventDefault());
+
+// Footer link lists fold away on phones. Opening one changes the page's height.
+footerMenu(document.querySelector('.footer'), { onChange: () => resize() });
+
+// Footer links have no pages behind them yet.
+document.querySelector('.footer')?.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href="#"]');
+  if (!link) return;
+  e.preventDefault();
+  const r = link.getBoundingClientRect();
+  toast.show('Coming soon', r.left + r.width / 2, r.top);
 });
 
 // Scenes (in page order)
@@ -38,7 +66,14 @@ const video = createVideoScene({
   root: document.querySelector('[data-scene="video"]'),
   scroll,
 });
-const SCENES = [globe, video];
+// Dashed line that carries on from section 2 to the button in section 3.
+const mpLink = createMpLink({
+  canvas: document.querySelector('.mp-link'),
+  globeRoot: document.querySelector('[data-scene="globe"]'),
+  videoRoot: document.querySelector('[data-scene="video"]'),
+  scroll,
+});
+const SCENES = [globe, video, mpLink];
 
 // Optional timing readout: add ?debug to the URL (also exposes window.STATE for the console).
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -68,7 +103,13 @@ function frame(now) {
   });
 
   const v = video.status();
-  lightOnDark.forEach((el) => el.classList.toggle('on-dark', v.darkTop));   // light wordmark + sign in over the video
+  // Light wordmark + sign in while a dark scene covers the top of the screen:
+  // from when it scrolls in until the next scene replaces it.
+  const darkTop = darkScenes.some((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return top <= 40 && bottom > 40;
+  });
+  lightOnDark.forEach((el) => el.classList.toggle('on-dark', darkTop));
 
   if (debugEl) {
     const sections = scroll.sections.map((n) => `${n} ${scroll.progress(n).toFixed(2)}`).join('  ');

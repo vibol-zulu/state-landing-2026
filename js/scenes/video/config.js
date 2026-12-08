@@ -13,10 +13,12 @@
 export const TIMELINE = {
   play:  [['video', 0.00], ['video', 0.90]],   // first → last frame; holds on the last frame after
   title: [['video', 0.00], ['video', 0.10]],   // fade in the title + subtitle (and the shade behind them)
+  events: [['video', 0.12], ['video', 0.72]],  // the three bullet points appear one after another
 };
 
 export const FRAMES = {
-  count: 95,                                   // number of frames in each folder
+  count: 94,                                   // frames used, 000 to 093 (the folders hold one more,
+                                               // 094, which is left out of the scrub)
   aspect: 16 / 9,                              // frame width ÷ height
   // Frame sets, smallest first: width in px + folder.
   sets: [

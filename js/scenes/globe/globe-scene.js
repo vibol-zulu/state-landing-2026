@@ -10,20 +10,23 @@
 // Timings live in config.js (TIMELINE).
 // ---------------------------------------------------------------------------
 
-import { CONFIG, TIMELINE, HOTSPOTS, UK_ID } from './config.js';
+import { CONFIG, TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID } from './config.js';
 import { loadGeo, pickLod, visibleParts } from './geo.js';
 import { createUkCard } from './uk-card.js';
+import { createKeyedVideo } from '../../ui/keyed-video.js';
 import {
-  clamp, clamp01, lerp, easeInOut, easeOut, shortestAngle, cssVar, prefersReducedMotion,
+  clamp, clamp01, lerp, easeInOut, easeOut, easyEase, shortestAngle, cssVar, prefersReducedMotion,
 } from '../../core/utils.js';
 
 export function createGlobeScene({ root, scroll, toast }) {
   const canvas = root.querySelector('.globe-canvas');
   const introEl = root.querySelector('.intro');   // headline + how-to text
+  const introTextEl = introEl.querySelector('.intro-text');
+  const cardsEl = introEl.querySelector('.discussions');   // example discussion cards (may be hidden)
   const hintEl = root.querySelector('.scroll-hint');
   const labelEl = root.querySelector('.map-label');    // hover country name
-  const ukIntroEl = root.querySelector('.uk-intro');   // section 2 headline + postcode search
-  const eventEls = [...root.querySelectorAll('.uk-events li')];   // section 2 bullet points
+  const ukIntroEl = root.querySelector('.uk-intro');   // section 2 image + first half of the headline
+  const ukOutroEl = root.querySelector('.uk-outro');   // section 2 second animation + second half of the headline
   const ctx = canvas.getContext('2d');
   const cardEl = root.querySelector('.uk-card');
   const card = createUkCard(cardEl, CONFIG.card);   // pinned to the UK
@@ -34,10 +37,24 @@ export function createGlobeScene({ root, scroll, toast }) {
   const graticule = d3.geoGraticule10();
   const sphere = { type: 'Sphere' };
   const reduceMotion = prefersReducedMotion();
+  const phone = matchMedia(`(max-width: ${CONFIG.interactiveAbove}px)`);   // phones: the globe is not interactive
+  const TIMELINE_NARROW = { ...TIMELINE_WIDE, ...TIMELINE_PHONE };
+  let TIMELINE = TIMELINE_WIDE;   // the timings in use: set in resize()
+
+  // Section 2 animations: shown as cut-outs, with their white background removed.
+  const keyed = new Map();   // text block → its cut-out player (null if WebGL is missing)
+  for (const el of [ukIntroEl, ukOutroEl]) {
+    const player = createKeyedVideo(el.querySelector('video'), CONFIG.key);
+    keyed.set(el, player);
+    el.classList.toggle('blend', !player);
+  }
 
   let geo = null;                         // loaded map data
-  let width = 0, height = 0, dpr = 1, startScale = 1, endScale = 1;
+  let width = 0, height = 0, dpr = 1;
+  let startScale = 1, landScale = 1, endScale = 1;   // globe size at the start, UK size on arrival, UK size at the very end
+  let ukUnitH = 0;                        // UK height at a scale of 1 (× scale = height in px)
   let target = CONFIG.target;             // UK centre, refined on load
+  let ukFrame = null;                     // UK shape used for centring + sizing
 
   // Globe motion
   let spinLon = -CONFIG.target[0] - 140;  // start with the UK out of view
@@ -60,26 +77,27 @@ export function createGlobeScene({ root, scroll, toast }) {
 
   async function init() {
     geo = await loadGeo();
-    target = centreOf(geo.ukHigh);
+    ukFrame = framing(geo.ukHigh);
+    target = centreOf(ukFrame);
     bindPointer();
-    bindPostcode();
   }
 
   function resize() {
+    TIMELINE = phone.matches ? TIMELINE_NARROW : TIMELINE_WIDE;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     startScale = Math.min(width, height) * CONFIG.globeSize;
-    if (geo) endScale = fitScale(geo.ukHigh);
+    if (geo) frameUk();
   }
 
   function update(now, dt) {
     if (!geo) return;
     const past = (point) => scroll.y >= scroll.at(...point);
 
-    interactive = !past(TIMELINE.buffer) && !scroll.autoTag;
+    interactive = !phone.matches && !past(TIMELINE.buffer) && !scroll.autoTag;
 
     // Idle spin + drag inertia. Spin keeps going through most of the buffer,
     // then eases to a stop just before the turn to the UK begins.
@@ -101,9 +119,27 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Rotation: from wherever the globe is to the UK, the shortest way round.
     const lon = spinLon + shortestAngle(spinLon, -target[0]) * r;
     const lat = lerp(spinLat, -target[1], r);
-    // Zoom: exponential so it feels like a steady fly-in.
-    const scale = startScale * Math.pow(endScale / startScale, z);
-    projection.rotate([lon, lat]).scale(scale).translate([width / 2, height / 2]);
+    // Zoom: a fly-in from the globe to the UK, plus a slow push in that keeps
+    // going until section 3 has taken over. Exponential so both feel steady.
+    const push = scroll.between(...TIMELINE.push);
+    // Phones: the globe starts midway between the intro text and whatever sits
+    // below it (the "scroll down" hint, or the cards), a little smaller if the
+    // gap is tight. It drifts back to the middle of the screen as it flies in.
+    let globeScale = startScale, homeY = height / 2;
+    if (phone.matches) {
+      const above = introEl.offsetTop + introTextEl.offsetTop + introTextEl.offsetHeight;
+      const cardsShown = cardsEl && !cardsEl.hidden;
+      const below = cardsShown ? introEl.offsetTop + cardsEl.offsetTop : hintEl.offsetTop;
+      if (below > above) {
+        homeY = (above + below) / 2;
+        globeScale = Math.max(40, Math.min(startScale, (below - above) / 2 - CONFIG.phoneGap));
+      }
+    }
+    const scale = globeScale * Math.pow(landScale / globeScale, z) * Math.pow(endScale / landScale, push);
+    // Centre of the screen, until the UK gets too tall to fit. From then on it
+    // grows upwards, so its south coast stays in view and the top runs off.
+    const cy = Math.min(lerp(homeY, height / 2, z), height * (1 - CONFIG.ukBottomGap) - (ukUnitH * scale) / 2);
+    projection.rotate([lon, lat]).scale(scale).translate([width / 2, cy]);
 
     // UK card: follows the UK, fades as it turns away and as scrolling moves on.
     const anchor = CONFIG.card.anchor || target;
@@ -116,18 +152,17 @@ export function createGlobeScene({ root, scroll, toast }) {
     introEl.style.opacity = 1 - scroll.between(...TIMELINE.intro);
     hintEl.style.opacity = 1 - scroll.between(...TIMELINE.hint);
 
-    // Section 2 text fades in once the UK has landed; usable only once mostly visible.
-    const ukIntro = scroll.between(...TIMELINE.ukIntro);
-    ukIntroEl.style.opacity = ukIntro;
-    ukIntroEl.inert = ukIntro < 0.5;
-    updateEvents();
+    // Section 2 text fades in once the UK has landed.
+    reveal(ukIntroEl, scroll.between(...TIMELINE.ukIntro));
+    reveal(ukOutroEl, scroll.between(...TIMELINE.ukOutro));
 
     if (!interactive) hovered = null;
     updateCursor();
     updateLabel();
-    draw(f, fill, stem);
+    draw(f, fill, stem, scroll.between(...TIMELINE.ukSoften), 1 - scroll.between(...TIMELINE.ukFadeOut));
+    drawLink(scroll.between(...TIMELINE.ukLink), now);
 
-    debug = `rotate ${r.toFixed(2)}  zoom ${z.toFixed(2)}  fade ${f.toFixed(2)}`;
+    debug = `rotate ${r.toFixed(2)}  zoom ${z.toFixed(2)}  push ${push.toFixed(2)}  fade ${f.toFixed(2)}`;
   }
 
   // Headline + intro text boxes (while visible), so the UK card stays off them.
@@ -138,16 +173,16 @@ export function createGlobeScene({ root, scroll, toast }) {
     }));
   }
 
-  // Bullet points: each fades + rises in during its share of TIMELINE.events.
-  function updateEvents() {
-    const a = scroll.at(...TIMELINE.events[0]);
-    const b = scroll.at(...TIMELINE.events[1]);
-    const step = (b - a) / eventEls.length;
-    eventEls.forEach((el, i) => {
-      const t = easeInOut(clamp01((scroll.y - (a + i * step)) / step));
-      el.style.opacity = t;
-      el.style.transform = `translateY(${((1 - t) * 10).toFixed(1)}px)`;
-    });
+  // Section 2 text block: fades in as `t` goes 0 → 1.
+  // Its looping animation only plays while the block is showing.
+  // With reduced motion the animation stays on its first frame (the poster).
+  function reveal(el, t) {
+    el.style.opacity = easeInOut(t);
+    if (t > 0) keyed.get(el)?.draw();
+    const video = el.querySelector('video');
+    if (!video || reduceMotion) return;
+    if (t > 0 && video.paused) video.play().catch(() => {});
+    else if (t === 0 && !video.paused) video.pause();
   }
 
   /** What the page UI needs to know about this scene. */
@@ -163,7 +198,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   // Drawing
   // -------------------------------------------------------------------------
 
-  function draw(fade, ukFill, stem) {
+  // `ukAlpha` is how visible the UK map is (1 = fully, 0 = faded away).
+  function draw(fade, ukFill, stem, soften, ukAlpha) {
     const line = cssVar('--line');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -190,9 +226,10 @@ export function createGlobeScene({ root, scroll, toast }) {
       ctx.beginPath(); path(visible(lod.land, 'MultiPolygon', 0.5)); ctx.fill();
 
       // Default tint on the countries that have hover states. Fades out with the globe.
+      // Phones have no hover states, so only the UK (where the globe is heading) is tinted.
       ctx.globalAlpha = globeAlpha;
       ctx.fillStyle = cssVar(CONFIG.colours.hotspot);
-      ctx.beginPath(); path(visible(lod.hotspots, 'MultiPolygon', 0.5)); ctx.fill();
+      if (!phone.matches) { ctx.beginPath(); path(visible(lod.hotspots, 'MultiPolygon', 0.5)); ctx.fill(); }
       ctx.beginPath(); path(ukShape); ctx.fill();
     }
 
@@ -221,15 +258,19 @@ export function createGlobeScene({ root, scroll, toast }) {
     }
 
     // UK fill fades in as we land on the UK.
+    // (softLine / softFill: how far the map fades back once the text is on top of it.)
+    const softLine = phone.matches ? CONFIG.ukSoftPhone.line : CONFIG.ukSoftLine;
+    const softFill = phone.matches ? CONFIG.ukSoftPhone.fill : 1;
     if (ukFill > 0.001) {
-      ctx.globalAlpha = ukFill;
+      ctx.globalAlpha = ukFill * lerp(1, softFill, soften) * ukAlpha;
       ctx.fillStyle = cssVar(CONFIG.colours.ukFill);
       ctx.beginPath(); path(ukShape); ctx.fill();
     }
 
-    // UK outline, always fully visible
+    // UK outline. Full strength until the section 2 text arrives, then it
+    // softens to a light grey so the words on top of it stay easy to read.
     if (hovered?.id !== UK_ID) {
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = lerp(1, softLine, soften) * ukAlpha;
       ctx.lineWidth = lerp(CONFIG.lineWidth, CONFIG.ukLineWidth, fade);
       ctx.beginPath(); path(ukShape); ctx.stroke();
     }
@@ -246,11 +287,184 @@ export function createGlobeScene({ root, scroll, toast }) {
     }
   }
 
-  // Scale at which the UK fills CONFIG.ukFit of the screen.
-  function fitScale(shape) {
+  // Pink dashed line from the first section 2 animation to the second:
+  // up a little, across, then down to land just above it. On phones the two
+  // blocks are stacked, so it runs straight down from under the first block
+  // to the second animation. `t` (0–1) is how much of the line has been drawn
+  // so far. A grey box sits on the line, and the line stops either side of it.
+  function drawLink(t, now) {
+    if (t <= 0) return;
+    const L = CONFIG.link;
+    const B = L.box;
+    const size = Math.min(B.size, Math.min(width, height) * B.maxShare);   // the box's width and height
+    const stage = canvas.getBoundingClientRect();
+    // Point just above the middle of a block's animation.
+    const above = (block) => {
+      const r = block.querySelector('.intro-img').getBoundingClientRect();
+      return [r.left - stage.left + r.width / 2, r.top - stage.top - L.gap];
+    };
+    let [ax, ay] = above(ukIntroEl);
+    let [bx, by] = above(ukOutroEl);
+    let top = Math.min(ay, by) - L.rise;
+    // Phones: the second block sits below the first. Start under the first
+    // block instead, and go straight down (no climb, and no run across when
+    // the two are in line).
+    const first = ukIntroEl.getBoundingClientRect();
+    if (by > first.bottom - stage.top) {
+      ay = top = first.bottom - stage.top + L.gap;
+      if (Math.abs(bx - ax) < 2) bx = ax;
+    }
+    const up = ay - top, across = Math.abs(bx - ax), down = by - top;
+    const dir = Math.sign(bx - ax) || 1;
+    const r = Math.min(L.radius, up / 2, across / 2, down / 2);
+    const corner = 2 * r - (Math.PI * r) / 2;   // length saved by rounding one corner
+
+    // The box sits in the middle of the line's longest straight run: the run
+    // across on wide screens, the run down on phones.
+    const onAcross = across >= down;
+    const hole = size + B.gap * 2;   // the box plus a little clear space around it
+    const [mx, my] = onAcross ? [(ax + bx) / 2, top] : [bx, top + down / 2];
+
+    // The line is drawn as two pieces, one each side of the box.
+    const before = onAcross
+      ? { length: up + across / 2 - hole / 2 - corner,
+          trace() { ctx.moveTo(ax, ay); ctx.arcTo(ax, top, bx, top, r); ctx.lineTo(mx - (dir * hole) / 2, top); } }
+      : { length: up + across + (my - top) - hole / 2 - corner * 2,
+          trace() { ctx.moveTo(ax, ay); ctx.arcTo(ax, top, bx, top, r); ctx.arcTo(bx, top, bx, by, r); ctx.lineTo(bx, my - hole / 2); } };
+    const after = onAcross
+      ? { length: across / 2 - hole / 2 + down - corner,
+          trace() { ctx.moveTo(mx + (dir * hole) / 2, top); ctx.arcTo(bx, top, bx, by, r); ctx.lineTo(bx, by); } }
+      : { length: by - my - hole / 2,
+          trace() { ctx.moveTo(bx, my + hole / 2); ctx.lineTo(bx, by); } };
+
+    const drawn = (before.length + hole + after.length) * t;   // how far the line has got
+
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = L.width;
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = cssVar(L.colour);
+    strokeDashes(before, drawn);
+    strokeDashes(after, drawn - before.length - hole);
+    ctx.setLineDash([]);
+
+    // Small glowing squares travel along the line, left to right, one at a time.
+    // They are drawn before the box, so they slip behind it on the way through.
+    const P = L.pulse;
+    if (!reduceMotion) {
+      const total = before.length + hole + after.length;
+      const arc = (Math.PI * r) / 2;                     // length of one rounded corner
+      // Where a point `d` px along the whole line is, following the corners.
+      const pointAt = (d) => {
+        if (d <= up - r) return [ax, ay - d];
+        d -= up - r;
+        if (d <= arc) { const a = d / r; return [ax + dir * r * (1 - Math.cos(a)), top + r * (1 - Math.sin(a))]; }
+        d -= arc;
+        if (d <= across - 2 * r) return [ax + dir * (r + d), top];
+        d -= across - 2 * r;
+        if (d <= arc) { const a = d / r; return [bx - dir * r * (1 - Math.sin(a)), top + r * (1 - Math.cos(a))]; }
+        return [bx, top + r + (d - arc)];
+      };
+      // Speed along the line: slow round the corners and on the short end runs,
+      // building to top speed on the long straight and braking before its far end.
+      const straightFrom = up - r + arc, straightTo = straightFrom + across - 2 * r;
+      const [fastFrom, fastTo] = onAcross ? [straightFrom, straightTo] : [straightTo + arc, total];
+      const speedAt = (d) => {
+        if (d <= fastFrom || d >= fastTo) return P.speed;
+        const boost = easyEase(clamp01((d - fastFrom) / P.accel)) * easyEase(clamp01((fastTo - d) / P.brake));
+        return lerp(P.speed, P.fastSpeed, boost);
+      };
+      // One crossing at a time, then a short rest before the next one sets off.
+      // `times[i]` is how long the front square takes to get `i * step` px along.
+      const run = total + (P.count - 1) * P.spacing;     // distance covered by one crossing
+      const step = 2;
+      const times = [0];
+      for (let d = 0; d < run; d += step) times.push(times[times.length - 1] + step / speedAt(d + step / 2));
+      const travel = times[times.length - 1];            // seconds for one crossing
+      const clock = (now / 1000) % (travel + P.rest);
+      let lead = run;                                    // how far the front square has got
+      if (clock < travel) {
+        let i = 1;
+        while (times[i] < clock) i++;
+        lead = (i - 1 + (clock - times[i - 1]) / (times[i] - times[i - 1])) * step;
+      }
+      ctx.fillStyle = cssVar(P.colour);
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = P.glow * dpr;                     // shadows ignore the canvas scale
+      for (let i = 0; i < P.count; i++) {
+        const d = lead - i * P.spacing;
+        if (d < 0 || d > total) continue;
+        if (d > before.length + B.gap && d < before.length + hole - B.gap) continue;   // behind the box
+        // Fades in at the start, out at the end, and out where the line has not been drawn yet.
+        const alpha = clamp01(Math.min(d, total - d, drawn - d) / P.fade);
+        if (alpha <= 0) continue;
+        const [x, y] = pointAt(d);
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x - P.size / 2, y - P.size / 2, P.size, P.size, P.radius);
+        else ctx.rect(x - P.size / 2, y - P.size / 2, P.size, P.size);
+        ctx.fill();
+      }
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+
+    // The box fades in once the line reaches it.
+    const shown = clamp01((drawn - before.length) / B.fade);
+    if (shown <= 0) return;
+    ctx.globalAlpha = easeInOut(shown);
+    ctx.fillStyle = cssVar(B.colour);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(mx - size / 2, my - size / 2, size, size, B.radius);
+    else ctx.rect(mx - size / 2, my - size / 2, size, size);   // older browsers: square corners
+    ctx.fill();
+    if (B.label) {
+      ctx.font = `${B.labelFont} ${cssVar('--font-sans')}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = cssVar(B.labelColour);
+      ctx.fillText(B.label, mx, my + 0.5);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Stroke the first `drawn` px of one piece of the dashed line.
+  // Every dash is the same length and the piece starts and ends on a whole
+  // dash: the gaps are stretched or squeezed a touch to make that fit.
+  function strokeDashes(piece, drawn) {
+    if (drawn <= 0 || piece.length <= 0) return;
+    const [dash, gap] = CONFIG.link.dash;
+    const count = Math.max(1, Math.round((piece.length + gap) / (dash + gap)));   // dashes in this piece
+    const fitted = count > 1 ? (piece.length - count * dash) / (count - 1) : 0;    // gap that makes them fit
+    // Dashes for the drawn part, then one long gap that hides the rest.
+    const pattern = [];
+    for (let d = 0; d < Math.min(drawn, piece.length); d += dash + fitted) {
+      pattern.push(Math.min(dash, drawn - d), fitted);
+    }
+    pattern[pattern.length - 1] = piece.length + dash;
+    ctx.setLineDash(pattern);
+    ctx.beginPath();
+    piece.trace();
+    ctx.stroke();
+  }
+
+  // The UK shape used for centring and sizing. Leaves out specks like Rockall,
+  // far out in the Atlantic, which would pull the map off centre.
+  function framing(shape) {
+    const g = shape.geometry || shape;
+    if (g.type !== 'MultiPolygon') return shape;
+    const min = CONFIG.ukFrameMinKm2 / (6371 * 6371);   // km² → share of a sphere
+    const keep = g.coordinates.filter((c) => d3.geoArea({ type: 'Polygon', coordinates: c }) >= min);
+    return { type: 'MultiPolygon', coordinates: keep };
+  }
+
+  // How big the UK gets: on arrival, and at the very end of the push in.
+  function frameUk() {
     projection.rotate([-target[0], -target[1]]).scale(1).translate([0, 0]);
-    const [[x0, y0], [x1, y1]] = d3.geoPath(projection).bounds(shape);
-    return Math.min((width * CONFIG.ukFit) / (x1 - x0), (height * CONFIG.ukFit) / (y1 - y0));
+    const [[x0, y0], [x1, y1]] = d3.geoPath(projection).bounds(ukFrame);
+    ukUnitH = y1 - y0;
+    endScale = Math.min((width * CONFIG.ukFit) / (x1 - x0), (height * CONFIG.ukFit) / ukUnitH);
+    landScale = endScale * CONFIG.ukArrive;
   }
 
   // Point to aim at so a shape's outline lands dead centre on screen.
@@ -378,17 +592,6 @@ export function createGlobeScene({ root, scroll, toast }) {
       overGlobe = false;
       pointer = null;
       if (!drag) hovered = null;
-    });
-  }
-
-  // Postcode search: not wired to data yet.
-  function bindPostcode() {
-    const form = ukIntroEl.querySelector('.postcode-form');
-    const btn = form.querySelector('.postcode-btn');
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const r = btn.getBoundingClientRect();
-      toast.show('Coming soon', r.left + r.width / 2, r.top);
     });
   }
 

@@ -9,19 +9,22 @@
   height: 100%;
 }
 
-/* Section 3 title over the video, top left (under the wordmark). Fades in from JS (TIMELINE.title). */
+/* Shade behind the text: darker at the top (title block and bullet list),
+   clear lower down. Fades in from JS (TIMELINE.title). */
 .video-scrim {
   position: absolute;
-  inset: 0 0 50%;
-  background: linear-gradient(to bottom, rgba(30, 27, 23, 0.6), rgba(30, 27, 23, 0));
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(30, 27, 23, 0.7), rgba(30, 27, 23, 0) 60%);
   pointer-events: none;
   opacity: 0;
 }
+/* Title, subtitle and postcode search, top left (under the wordmark).
+   Fades in from JS (TIMELINE.title). */
 .video-intro {
   position: absolute;
-  top: 68px;
+  top: var(--headline-top);
   left: var(--edge);
-  max-width: min(560px, 80vw);
+  max-width: min(560px, 55vw);   /* leaves room for the list on the right */
   color: var(--paper);
   pointer-events: none;
   opacity: 0;
@@ -38,8 +41,63 @@
   font: 400 16px/1.5 var(--font-sans);
   text-wrap: pretty;
 }
+
+/* Postcode search, under the subtitle (shared styles: css/ui.css) */
+.video-intro .postcode-form { margin-top: 24px; }
+.video-intro .postcode-form { pointer-events: auto; }   /* the rest of the intro lets clicks through */
+.video-intro .postcode-btn:focus-visible { outline-color: var(--paper); }
+
+/* Placeholder scroll events, top right (under the sign in button).
+   Each one fades and rises in from JS as you scroll (TIMELINE.events). */
+.video-events {
+  position: absolute;
+  top: var(--headline-top);   /* level with the title block */
+  right: var(--edge);
+  width: min(320px, 30vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--paper);
+  pointer-events: none;
+}
+.video-events li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(247, 243, 239, 0.35);   /* paper, see-through */
+  font: 400 15px/1.3 var(--font-sans);
+  opacity: 0;
+}
+.video-events li:last-child { border-bottom: 1px solid rgba(247, 243, 239, 0.35); }
+.video-events li::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--pink-bright);
+}
+
+/* Phones: no room side by side, so the list moves to the bottom left
+   (clear of the back-to-start button) and the shade covers both ends. */
 @media (max-width: 600px) {
-  .video-intro { top: 48px; }
-  .video-title { font-size: 30px; }
-  .video-text { margin-top: 10px; font-size: 14px; }
+  .video-scrim {
+    background:
+      linear-gradient(to bottom, rgba(30, 27, 23, 0.7), rgba(30, 27, 23, 0) 55%),
+      linear-gradient(to top, rgba(30, 27, 23, 0.6), rgba(30, 27, 23, 0) 40%);
+  }
+  .video-events { top: auto; right: auto; bottom: calc(24px + var(--browser-bars)); left: var(--edge); width: min(420px, 78vw); }   /* clear of the browser's bottom bar */
+  .video-events li { padding: 9px 0; font-size: 13px; }
+  /* The dashed line comes straight down into the middle of the button
+     (js/scenes/mp-link/). It needs a clear run, between the text and "Sign in":
+     --line-x is how far in from the right edge that run is. The title and text
+     stay narrow to keep clear of it, and the search box is cut short so that
+     the middle of the button sits right under it. */
+  .video-intro { max-width: none; right: var(--edge); --line-x: 90px; --btn-w: 126px; }
+  .video-title { max-width: calc(100% - var(--line-x) - 18px); font-size: 30px; }
+  .video-text { max-width: calc(100% - var(--line-x) - 18px); margin-top: 10px; font-size: 14px; }
+  .video-intro .postcode-form { width: calc(100% - var(--line-x) + var(--btn-w) / 2); margin-top: 14px; }
+  .video-intro .postcode-input { max-width: none; }
+  .video-intro .postcode-btn { width: var(--btn-w); padding: 0; }
 }

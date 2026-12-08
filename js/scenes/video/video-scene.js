@@ -11,11 +11,14 @@
 // ---------------------------------------------------------------------------
 
 import { TIMELINE, FRAMES } from './config.js';
+import { clamp01, easeInOut } from '../../core/utils.js';
 
 export function createVideoScene({ root, scroll }) {
   const canvas = root.querySelector('.video-canvas');
   const ctx = canvas.getContext('2d');
-  const titleEls = [root.querySelector('.video-intro'), root.querySelector('.video-scrim')];
+  const introEl = root.querySelector('.video-intro');   // title, subtitle, postcode search (top left)
+  const eventEls = [...root.querySelectorAll('.video-events li')];   // bullet list (top right)
+  const titleEls = [introEl, root.querySelector('.video-scrim')];
 
   const frames = new Array(FRAMES.count).fill(null);   // loaded images, by frame number
   let folder = null;         // frame folder in use
@@ -26,6 +29,7 @@ export function createVideoScene({ root, scroll }) {
   let debug = '';
 
   async function init() {
+    bindPostcode();
     // Nothing to wait for: frames start loading on the first resize,
     // after the rest of the page is ready.
   }
@@ -57,6 +61,8 @@ export function createVideoScene({ root, scroll }) {
 
     const title = scroll.between(...TIMELINE.title);
     titleEls.forEach((el) => { el.style.opacity = title; });
+    introEl.inert = title < 0.5;   // postcode search usable only once mostly visible
+    updateEvents();
 
     const t = scroll.between(...TIMELINE.play);
     const target = Math.round(t * (FRAMES.count - 1));
@@ -66,12 +72,26 @@ export function createVideoScene({ root, scroll }) {
     debug = `video frame ${target}/${FRAMES.count - 1}  loaded ${loaded}`;
   }
 
+  // Bullet points: each fades + rises in during its share of TIMELINE.events.
+  function updateEvents() {
+    const a = scroll.at(...TIMELINE.events[0]);
+    const b = scroll.at(...TIMELINE.events[1]);
+    const step = (b - a) / eventEls.length;
+    eventEls.forEach((el, i) => {
+      const t = easeInOut(clamp01((scroll.y - (a + i * step)) / step));
+      el.style.opacity = t;
+      el.style.transform = `translateY(${((1 - t) * 10).toFixed(1)}px)`;
+    });
+  }
+
+  // Postcode search: not wired to data yet, so the button does nothing
+  // (this stops the form from reloading the page).
+  function bindPostcode() {
+    introEl.querySelector('.postcode-form').addEventListener('submit', (e) => e.preventDefault());
+  }
+
   function status() {
-    return {
-      debug,
-      // True once the video covers the top of the screen (for light page UI, e.g. the wordmark).
-      darkTop: window.scrollY >= scroll.at('video', 0) - 40,
-    };
+    return { debug };
   }
 
   // -------------------------------------------------------------------------

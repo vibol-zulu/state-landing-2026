@@ -13,13 +13,22 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/sections/globe.css">
+  <link rel="stylesheet" href="css/sections/discussions.css">
   <link rel="stylesheet" href="css/sections/video.css">
+  <link rel="stylesheet" href="css/sections/mp-link.css">
+  <link rel="stylesheet" href="css/sections/westminster.css">
+  <link rel="stylesheet" href="css/sections/spotlight.css">
+  <link rel="stylesheet" href="css/sections/footer.css">
 </head>
 <body>
 
   <!-- ============ Page UI (fixed, shared by all sections) ============ -->
   <p class="wordmark">state.com</p>
   <button class="signin" type="button">Sign in</button>
+
+  <!-- Dashed line from section 2's right headline to the "Find your MP" button
+       in section 3 (js/scenes/mp-link/). Drawn over the page, lets clicks through. -->
+  <canvas class="mp-link" aria-hidden="true"></canvas>
 
   <div class="progress" aria-hidden="true">
     <div class="progress-track"><div class="progress-fill"></div></div>
@@ -73,10 +82,77 @@
             <svg class="uk-card-add" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
           </footer>
         </article>
+        <!-- Icons used by the discussion cards -->
+        <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+          <symbol id="icon-open" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="3"/></symbol>
+          <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></symbol>
+          <symbol id="icon-people" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></symbol>
+          <symbol id="icon-views" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+          <symbol id="icon-add-person" viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+        </svg>
         <div class="intro">
-          <img class="intro-img" src="images/intro-people.png" alt="A row of people from different backgrounds talking, with pink squares rising above them" width="1000" height="376">
-          <h1 class="headline">State turns collective voices into clear insights and delivers them to the right decision makers.</h1>
-          <p class="intro-text">Scroll down to see how it works</p>
+          <h1 class="headline">Welcome to State&hellip; Big Statement about &lsquo;Rebuilding Democracy&rsquo; starting with the UK</h1>
+          <p class="intro-text">Scroll down to find out more</p>
+          <!-- Example discussions: one shows at a time and they take turns (js/ui/card-cycle.js).
+               Placeholder content. Hidden for now: remove "hidden" below to show them again. -->
+          <ul class="discussions" aria-label="Example discussions" hidden>
+            <li class="discussion on">
+              <header class="discussion-head">
+                <h2 class="discussion-title">Do not extend the BBC licence fee to streaming services</h2>
+                <span class="discussion-age"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-open"/></svg>24d</span>
+              </header>
+              <p class="discussion-place"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pin"/></svg>United Kingdom</p>
+              <p class="discussion-text">Currently, if I only watch Netflix, I don&rsquo;t have to pay a licence fee. But the govt is proposing a reform to change that&hellip; <span class="discussion-more">See more</span></p>
+              <footer class="discussion-foot">
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-people"/></svg>6</span>
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-views"/></svg>97</span>
+                <span class="discussion-people" aria-hidden="true"><span class="discussion-avatar">AK</span><span class="discussion-avatar">JM</span></span>
+                <svg class="discussion-add" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-add-person"/></svg>
+              </footer>
+            </li>
+            <li class="discussion">
+              <header class="discussion-head">
+                <h2 class="discussion-title">Fix the potholes on our high street before winter</h2>
+                <span class="discussion-age"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-open"/></svg>9d</span>
+              </header>
+              <p class="discussion-place"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pin"/></svg>Bath</p>
+              <p class="discussion-text">The road has been patched three times this year and it still floods by the bus stop. People on bikes are swerving into traffic&hellip; <span class="discussion-more">See more</span></p>
+              <footer class="discussion-foot">
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-people"/></svg>14</span>
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-views"/></svg>212</span>
+                <span class="discussion-people" aria-hidden="true"><span class="discussion-avatar">RS</span><span class="discussion-avatar">TO</span><span class="discussion-avatar">LW</span></span>
+                <svg class="discussion-add" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-add-person"/></svg>
+              </footer>
+            </li>
+            <li class="discussion">
+              <header class="discussion-head">
+                <h2 class="discussion-title">Keep the walk-in centre open at weekends</h2>
+                <span class="discussion-age"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-open"/></svg>3d</span>
+              </header>
+              <p class="discussion-place"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pin"/></svg>Leeds</p>
+              <p class="discussion-text">The nearest A&amp;E is 40 minutes away by bus. Closing the walk-in centre on Saturdays and Sundays will leave thousands of us&hellip; <span class="discussion-more">See more</span></p>
+              <footer class="discussion-foot">
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-people"/></svg>31</span>
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-views"/></svg>480</span>
+                <span class="discussion-people" aria-hidden="true"><span class="discussion-avatar">PD</span><span class="discussion-avatar">HN</span></span>
+                <svg class="discussion-add" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-add-person"/></svg>
+              </footer>
+            </li>
+            <li class="discussion">
+              <header class="discussion-head">
+                <h2 class="discussion-title">Safer crossings on the school run</h2>
+                <span class="discussion-age"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-open"/></svg>17d</span>
+              </header>
+              <p class="discussion-place"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pin"/></svg>Hackney, London</p>
+              <p class="discussion-text">Hundreds of children cross the main road every morning with no lights and no patrol. We are asking the council to look at&hellip; <span class="discussion-more">See more</span></p>
+              <footer class="discussion-foot">
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-people"/></svg>11</span>
+                <span class="discussion-stat"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-views"/></svg>153</span>
+                <span class="discussion-people" aria-hidden="true"><span class="discussion-avatar">EB</span><span class="discussion-avatar">MC</span><span class="discussion-avatar">SA</span></span>
+                <svg class="discussion-add" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-add-person"/></svg>
+              </footer>
+            </li>
+          </ul>
         </div>
         <div class="scroll-hint">
           <span>scroll down</span>
@@ -86,43 +162,179 @@
           </svg>
         </div>
 
-        <!-- Section 2: headline + postcode search, fades in once we land on the UK -->
-        <div class="uk-intro" inert>
-          <img class="intro-img" src="images/uk-representatives.png" alt="Members of the public talking with representatives in suits, with pink squares rising above them" width="1000" height="376">
-          <h2 class="headline">Every region and every constituency, mapped to the representatives who can make change.</h2>
+        <!-- Section 2: image + first half of the headline, fades in once we land on the UK -->
+        <div class="uk-intro">
+          <!-- Looping animation. White in the video blends into the page colour. -->
+          <div class="intro-img">
+            <video class="intro-video" src="media/people/citizens.mp4" poster="media/people/citizens.jpg" width="800" height="400" muted loop playsinline preload="metadata" aria-label="A row of people from different backgrounds talking, with pink squares rising above them"></video>
+          </div>
+          <h2 class="headline">State turns collective voices into clear insights&hellip;</h2>
+        </div>
+        <!-- Section 2: second animation + second half of the headline, bottom right, fades in next -->
+        <div class="uk-outro">
+          <div class="intro-img">
+            <video class="intro-video" src="media/people/reps.mp4" poster="media/people/reps.jpg" width="800" height="400" muted loop playsinline preload="metadata" aria-label="A row of people and representatives talking in pairs, with pink squares rising above them"></video>
+          </div>
+          <p class="headline">&hellip;and delivers them to the right decision makers.</p>
+        </div>
+      </div>
+
+      <!-- Section 1: interactive globe -->
+      <section class="scene-section" data-section="globe" style="--length: 1.4" aria-label="Interactive globe"></section>
+      <!-- Section 2: UK map -->
+      <section class="scene-section" data-section="uk" style="--length: 3.1" aria-label="UK map"></section>
+    </div>
+
+    <!-- ============ Scene: scroll-scrubbed video ============
+         Full-screen video frames; scrolling plays it forwards / backwards. -->
+    <div class="scene" data-scene="video" data-dark>
+      <div class="scene-stage">
+        <canvas class="video-canvas" aria-label="Tilt-shift film of people gathering in a city park" role="img"></canvas>
+        <div class="video-scrim" aria-hidden="true"></div>
+        <div class="video-intro" inert>
+          <h2 class="video-title">It Starts with you.</h2>
+          <p class="video-text">From potholes on your street to NHS policy, discuss and shape what happens next</p>
           <form class="postcode-form" novalidate>
             <input class="postcode-input" type="text" name="postcode" placeholder="Your postcode"
                    aria-label="Your postcode" autocomplete="postal-code" autocapitalize="characters" spellcheck="false">
             <button class="postcode-btn" type="submit">Find your MP</button>
           </form>
-          <!-- Placeholders for upcoming scroll events; each appears in turn (TIMELINE.events) -->
-          <ul class="uk-events">
-            <li>Scroll interaction 1</li>
-            <li>Scroll interaction 2</li>
-            <li>Scroll interaction 3</li>
-          </ul>
         </div>
-      </div>
-
-      <!-- Section 1: interactive globe -->
-      <section class="scene-section" data-section="globe" style="--length: 2" aria-label="Interactive globe"></section>
-      <!-- Section 2: UK map -->
-      <section class="scene-section" data-section="uk" style="--length: 3" aria-label="UK map"></section>
-    </div>
-
-    <!-- ============ Scene: scroll-scrubbed video ============
-         Full-screen video frames; scrolling plays it forwards / backwards. -->
-    <div class="scene" data-scene="video">
-      <div class="scene-stage">
-        <canvas class="video-canvas" aria-label="Tilt-shift film of people gathering in a city park" role="img"></canvas>
-        <div class="video-scrim" aria-hidden="true"></div>
-        <div class="video-intro">
-          <h2 class="video-title">It Starts with you.</h2>
-          <p class="video-text">From potholes on your street to NHS policy, discuss and shape what happens next</p>
-        </div>
+        <!-- Placeholders for upcoming scroll events, top right; each appears in turn (TIMELINE.events) -->
+        <ul class="video-events">
+          <li>Scroll interaction 1</li>
+          <li>Scroll interaction 2</li>
+          <li>Scroll interaction 3</li>
+        </ul>
       </div>
       <!-- Section 3: video -->
       <section class="scene-section" data-section="video" style="--length: 3" aria-label="Video"></section>
+    </div>
+
+    <!-- ============ Scene: Westminster ============
+         Full-screen picture of Parliament. No other content yet. -->
+    <div class="scene" data-scene="westminster">
+      <div class="scene-stage">
+        <img class="westminster-bg" src="media/westminster/westminster.jpg" width="1376" height="768"
+             loading="lazy" decoding="async"
+             alt="Illustrated crowds talking on Westminster Bridge, with the Houses of Parliament and the clock tower behind them">
+      </div>
+      <!-- Section 4: Westminster -->
+      <section class="scene-section" data-section="westminster" style="--length: 1" aria-label="Westminster"></section>
+    </div>
+
+    <!-- ============ Scene: Map layers ============
+         Empty for now, apart from a label that says what goes here. -->
+    <div class="scene" data-scene="map-layers">
+      <div class="scene-stage">
+        <p class="section-label">Section 5: Map layers</p>
+      </div>
+      <!-- Section 5: Map layers -->
+      <section class="scene-section" data-section="map-layers" style="--length: 1" aria-label="Map layers"></section>
+    </div>
+
+    <!-- ============ Scene: Spotlight ============
+         Dark background with a headline and sub-title.
+         data-dark: the wordmark and sign in turn light while this scene is at the top. -->
+    <div class="scene" data-scene="spotlight" data-dark>
+      <div class="scene-stage">
+        <div class="spotlight-intro">
+          <h2 class="spotlight-title">Don&rsquo;t get kept in the dark.</h2>
+          <p class="spotlight-text">Follow your decision makers. See what they do, as they do it, and hold them to account.</p>
+        </div>
+      </div>
+      <!-- Section 6: Spotlight -->
+      <section class="scene-section" data-section="spotlight" style="--length: 1" aria-label="Spotlight"></section>
+    </div>
+
+    <!-- ============ Scene: Footer ============
+         Not pinned like the other scenes: a normal block, at least one screen
+         tall, so it can grow on small screens. The footer sits at the bottom.
+         Links have no pages yet: they show "Coming soon" (see js/main.js). -->
+    <div class="scene" data-scene="footer">
+      <!-- Section 7: Footer -->
+      <section class="scene-section footer-section" data-section="footer" aria-label="Footer">
+        <!-- Closing call to action: headline + postcode search (not wired to data yet) -->
+        <div class="footer-cta">
+          <h2 class="footer-headline">Find out what your community is discussing.</h2>
+          <form class="postcode-form" novalidate>
+            <input class="postcode-input" type="text" name="postcode" placeholder="Your postcode"
+                   aria-label="Your postcode" autocomplete="postal-code" autocapitalize="characters" spellcheck="false">
+            <button class="postcode-btn" type="submit">Find your MP</button>
+          </form>
+        </div>
+
+        <!-- Street of houses above the footer: a short looping animation.
+             It plays only while on screen (js/ui/play-in-view.js). The sky in
+             the file is the page colour (--paper). -->
+        <video class="footer-houses" src="media/footer/houses.mp4" poster="media/footer/houses.jpg"
+               width="2560" height="600" muted loop playsinline preload="none"
+               aria-label="People talking in pairs on a street of terraced houses, with pink squares rising above them"></video>
+
+        <footer class="footer">
+          <div class="footer-main">
+            <div class="footer-about">
+              <p class="footer-brand"><span class="footer-logo" aria-hidden="true"></span>state.com</p>
+              <p class="footer-tagline">Better discussions for a stronger democracy. From your street to Westminster.</p>
+              <ul class="footer-social">
+                <li><a href="#" aria-label="State on X">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg>
+                </a></li>
+                <li><a href="#" aria-label="State on LinkedIn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4V21H3ZM9.5 9.75h3.8v1.6h.06c.53-.95 1.82-1.95 3.74-1.95 4 0 4.4 2.5 4.4 5.75V21h-4v-5.2c0-1.25-.02-2.85-1.75-2.85-1.75 0-2.25 1.35-2.25 2.75V21h-4Z"/></svg>
+                </a></li>
+                <li><a href="#" aria-label="State on Instagram">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.4" cy="6.6" r="0.6" fill="currentColor"/></svg>
+                </a></li>
+                <li><a href="#" aria-label="State on YouTube">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M23 12s0-3.6-.46-5.33a2.78 2.78 0 0 0-1.96-1.96C18.86 4.25 12 4.25 12 4.25s-6.86 0-8.58.46A2.78 2.78 0 0 0 1.46 6.67C1 8.4 1 12 1 12s0 3.6.46 5.33a2.78 2.78 0 0 0 1.96 1.96c1.72.46 8.58.46 8.58.46s6.86 0 8.58-.46a2.78 2.78 0 0 0 1.96-1.96C23 15.6 23 12 23 12ZM9.75 15.27V8.73L15.5 12Z"/></svg>
+                </a></li>
+              </ul>
+            </div>
+
+            <!-- Link lists. On phones each one folds away under its heading (js/ui/footer-menu.js). -->
+            <nav class="footer-col" aria-label="Product">
+              <h3><button class="footer-toggle" type="button">Product<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h3>
+              <ul>
+                <li><a href="#">Find your MP</a></li>
+                <li><a href="#">For representatives</a></li>
+                <li><a href="#">For councils</a></li>
+                <li><a href="#">How it works</a></li>
+              </ul>
+            </nav>
+            <nav class="footer-col" aria-label="Company">
+              <h3><button class="footer-toggle" type="button">Company<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h3>
+              <ul>
+                <li><a href="#">About</a></li>
+                <li><a href="#">Careers</a></li>
+                <li><a href="#">Press</a></li>
+                <li><a href="#">Contact</a></li>
+              </ul>
+            </nav>
+            <nav class="footer-col" aria-label="Community">
+              <h3><button class="footer-toggle" type="button">Community<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h3>
+              <ul>
+                <li><a href="#">Community Guidelines</a></li>
+                <li><a href="#">Moderation Policy</a></li>
+                <li><a href="#">Use of AI</a></li>
+              </ul>
+            </nav>
+            <nav class="footer-col" aria-label="Legal">
+              <h3><button class="footer-toggle" type="button">Legal<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h3>
+              <ul>
+                <li><a href="#">Privacy Policy</a></li>
+                <li><a href="#">Terms of Service</a></li>
+                <li><a href="#">Cookies</a></li>
+              </ul>
+            </nav>
+          </div>
+
+          <div class="footer-base">
+            <p>&copy; 2026 Collective Thinking Ltd. Registered in England and Wales.</p>
+            <p>Made in the UK</p>
+          </div>
+        </footer>
+      </section>
     </div>
 
     <!-- ============ Add new scenes / sections below ============ -->

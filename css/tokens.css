@@ -46,7 +46,22 @@
 
   /* Layout */
   --edge: 28px;            /* distance of page UI from the screen edges */
+  --headline-top: 68px;    /* how far down each section's headline block starts (sections 1, 3 and 6) */
 }
 @media (max-width: 600px) {
-  :root { --edge: 16px; }
+  :root {
+    --edge: 16px;
+    /* Follows the screen's height: roomy on tall phones, tighter on short ones
+       (in section 1 that keeps the text clear of the globe). */
+    --headline-top: clamp(48px, 20vh - 82px, 68px);
+  }
+}
+
+/* Phone browsers: a pinned scene is as tall as the screen with the browser's
+   bars tucked away (100vh), so while the bars are showing, its bottom edge is
+   hidden behind them. --browser-bars is the height of that hidden strip
+   (0 on desktop). Add it to a "bottom" position to keep something in view. */
+:root { --browser-bars: 0px; }
+@supports (height: 100svh) {
+  :root { --browser-bars: calc(100vh - 100svh); }
 }

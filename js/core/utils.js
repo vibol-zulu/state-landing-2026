@@ -9,6 +9,8 @@ export const between = (p, a, b) => (b === a ? (p >= b ? 1 : 0) : clamp01((p - a
 
 /** Cubic ease in/out. */
 export const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** "Easy ease": a gentle speed-up at the start and slow-down at the end. */
+export const easyEase = (t) => t * t * (3 - 2 * t);
 /** Starts moving at once, slows into the end. Higher `power` = faster start. */
 export const easeOut = (t, power = 2) => 1 - Math.pow(1 - t, power);
 
