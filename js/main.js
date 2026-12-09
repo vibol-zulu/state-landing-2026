@@ -12,6 +12,7 @@ import { createBackToStart } from './ui/back-to-start.js';
 import { createToast } from './ui/toast.js';
 import { createGlobeScene } from './scenes/globe/globe-scene.js';
 import { createVideoScene } from './scenes/video/video-scene.js';
+import { createMapLayersScene } from './scenes/map-layers/map-layers-scene.js';
 
 const SETTINGS = {
   smoothing: 0.08,      // scroll easing (lower = softer, higher = snappier)
@@ -65,14 +66,18 @@ const video = createVideoScene({
   root: document.querySelector('[data-scene="video"]'),
   scroll,
 });
-const SCENES = [globe, video];
+const mapLayers = createMapLayersScene({
+  root: document.querySelector('[data-scene="map-layers"]'),
+  scroll,
+});
+const SCENES = [globe, video, mapLayers];
 
 // Optional timing readout: add ?debug to the URL (also exposes window.STATE for the console).
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const debugEl = DEBUG
   ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'debug' }))
   : null;
-if (DEBUG) window.STATE = { scroll, globe, video, toast };
+if (DEBUG) window.STATE = { scroll, globe, video, mapLayers, toast };
 
 function resize() {
   scroll.measure();

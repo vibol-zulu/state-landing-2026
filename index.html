@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/sections/discussions.css">
   <link rel="stylesheet" href="css/sections/video.css">
   <link rel="stylesheet" href="css/sections/westminster.css">
+  <link rel="stylesheet" href="css/sections/map-layers.css">
   <link rel="stylesheet" href="css/sections/spotlight.css">
   <link rel="stylesheet" href="css/sections/footer.css">
 </head>
@@ -219,13 +220,32 @@
     </div>
 
     <!-- ============ Scene: Map layers ============
-         Empty for now, apart from a label that says what goes here. -->
+         The UK map as a stack of layers that lift apart as you scroll
+         (js/scenes/map-layers/). -->
     <div class="scene" data-scene="map-layers">
       <div class="scene-stage">
-        <p class="section-label">Section 5: Map layers</p>
+        <canvas class="layers-canvas" aria-hidden="true"></canvas>
+        <!-- One headline per layer (text from CONFIG.layers, added by the scene);
+             each shows while its layer is the newest. -->
+        <div class="layers-intro"></div>
+        <!-- One label per layer, bottom to top. Text comes from CONFIG.layers. -->
+        <ul class="layers-labels" aria-label="Map layers">
+          <li class="layers-label"></li>
+          <li class="layers-label"></li>
+          <li class="layers-label"></li>
+          <li class="layers-label"></li>
+        </ul>
+        <!-- Card over the area in focus on the decision makers layer (text from CONFIG.people). -->
+        <div class="layers-card" aria-hidden="true">
+          <span class="layers-card-photo"></span>
+          <span class="layers-card-text">
+            <span class="layers-card-role"></span>
+            <span class="layers-card-name"></span>
+          </span>
+        </div>
       </div>
-      <!-- Section 5: Map layers -->
-      <section class="scene-section" data-section="map-layers" style="--length: 1" aria-label="Map layers"></section>
+      <!-- Section 5: Map layers. Its length sets how long the layers take to lift apart. -->
+      <section class="scene-section" data-section="map-layers" style="--length: 3" aria-label="Map layers"></section>
     </div>
 
     <!-- ============ Scene: Spotlight ============

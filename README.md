@@ -28,6 +28,7 @@ css/
   sections/video.css       Video scene: full-screen canvas
   sections/discussions.css Example discussion cards, bottom left in section 1
   sections/westminster.css Westminster scene: full-screen picture
+  sections/map-layers.css  Map layers scene: canvas, headline, layer labels
   sections/spotlight.css   Spotlight scene: dark background, headline
   sections/footer.css      Footer
 js/
@@ -52,6 +53,9 @@ js/
     config.js              Video timing + frame settings
     video-scene.js         Loads frames, draws the one matching the scroll position
                            (one still frame only on weak connections)
+  scenes/map-layers/
+    config.js              Layer list, colours, timing + how the stack is seen
+    map-layers-scene.js    Draws the UK as a stack of layers that lift apart
 data/uk-10m.json           Detailed UK outline (Natural Earth 1:10m)
 data/uk-constituencies.json  Westminster constituencies, July 2024 (ONS, simplified TopoJSON)
 fonts/Mulish/              Local Mulish font
@@ -114,7 +118,7 @@ never change.
 | 2 | `ukmap` | globe | Zoom into the UK; rest fades out; UK fill fades in; then the page holds on the UK map on its own (its length sets how long the hold lasts), with a headline top left (placeholder for now). As it zooms in, the line drawing turns into a satellite picture of the UK (`texture` in `js/scenes/globe/config.js`). Fine light lines then show how the UK is governed: the borders between England, Scotland and Wales, and the 650 constituencies (`boundaries` in the same file). As it lands, the map leans back so the north runs off into the distance; it leans further whenever needed to keep the north below the headline (`ukTilt`, drawn by `tilt.js`). The section ends with a slow zoom in closer (`ukCloser` / `ukClose`); clicking the UK on the globe jumps here. The headline stays until section 3 scrolls in |
 | 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). |
 | 4 | `westminster` | westminster | Full-screen picture of Parliament. No other content yet |
-| 5 | `map-layers` | map-layers | Empty for now, with a placeholder label |
+| 5 | `map-layers` | map-layers | The UK map as a stack of layers, seen from above at an angle: a thin slab in soft warm tones at the bottom (one tone per nation; the section 2 satellite picture can go here instead: `satellite` in the config), and a see-through sheet with the nation borders and 650 constituencies above it. Third: decision makers, a dot matrix in the shape of the UK with one light grey dot per MP (650). It rises twice as high as the others (`rise`), with very thin lines from each dot fading down to the layer below, and the layers under it fade back. Hovering a dot (tapping on phones) shows a placeholder MP card. A fourth layer (community dots) is built but hidden for now (`hidden` in the config). They start stacked tight; as you scroll they lift apart, each with a label on the right. Each layer has its own headline top left (placeholders for now, `title` in the config); as a layer rises, the last headline fades out and the new one fades in. Layers, colours and timing: `js/scenes/map-layers/config.js` |
 | 6 | `spotlight` | spotlight | Dark background (`--ink`) with a headline and sub-title top left |
 | 7 | `footer` | footer | Closing headline with a postcode search, a looping street animation, then the site footer at the bottom (brand, social links, link columns, legal line). Not pinned: a normal block at least one screen tall |
 
