@@ -93,6 +93,7 @@ export function createMapLayersScene({ root, scroll }) {
   let drawn = '';        // what was last drawn, so a still frame is not drawn again
   let held = null;       // Bridge Ranking: the blocks as they were when it started coming in…
   let heldAt = 0;        // …and when (ms)
+  let blocksAt = 0;      // when Collective Intelligence last reached the top (ms; 0 = it isn't there)
   let pictureAt = null;  // the decision makers' picture, as last placed: { x, y, w, h } (top left, size)
   let dotXY = null;      // the decision makers' dots on screen (x, y, x, y …), once they can be hovered
   let hovered = -1;      // the dot under the pointer (or tapped): its card shows
@@ -432,6 +433,11 @@ export function createMapLayersScene({ root, scroll }) {
     // starts again (each on its own timer).
     const ci = layers.findIndex((l) => l.id === 'collective');
     const groupUp = ci > 0 ? lifts[ci] : 0;
+    // The blocks only show once the layer (and its label) has risen all the
+    // way: then they fade in quickly. The voices only head for them then too.
+    if (groupUp < 1) blocksAt = 0;
+    else blocksAt ||= now;
+    const blocksIn = blocksAt ? easeInOut(clamp01((now - blocksAt) / 1000 / CONFIG.collective.appear)) : 0;
     const G5 = CONFIG.collective;
     const sq = P ? G5.squarePhone : G5.square, step = sq + (P ? G5.spacePhone : G5.space);
     const grid = P ? G5.gridPhone : G5.grid, cellsPer = grid * grid;
@@ -470,13 +476,16 @@ export function createMapLayersScene({ root, scroll }) {
     // once (the first round fills up from where it was), then its minority and majority pixels
     // fade away one by one while common ground stays pink and the counter
     // counts up; once it's counted, the common ground pixels fly one by one
-    // to the decision makers' picture; then it starts again. The first round
-    // carries on from the block as it was when the layer started coming in.
+    // to the decision makers' picture; then it starts again. This loop only
+    // runs once the layer has risen all the way (scrolling back, the blocks go
+    // straight back to the Collective Intelligence loop, so nothing is sent
+    // on the way down). The first round carries on from the block as it was
+    // when the layer got there.
     // Per block: `grey` (how far each cell has faded, 0–1), `fly` (how far
     // each has flown to the picture, 0–1) and `count` (how far the counter
     // has counted, 0–1).
     const B6 = CONFIG.bridge;
-    if (bridgeUp <= 0 || !blocks.length) held = null;
+    if (bridgeUp < 1 || !blocks.length) held = null;
     else {
       if (!held) { held = blocks.map(({ n, order, type }) => ({ n, order, type })); heldAt = now; }
       const greyAt = B6.fill + B6.hold, fade = B6.turn * B6.fade;
@@ -502,6 +511,8 @@ export function createMapLayersScene({ root, scroll }) {
           // (only the first round fills up; after that each round starts all pink at once)
           n: round === 0 ? Math.floor(clamp01(u / B6.fill) * cellsPer) : cellsPer,
           count: easeInOut(clamp01((u - greyAt) / B6.turn)),
+          // (each new round's pink block fades in quickly; the first carries on as it was)
+          show: round === 0 ? 1 : clamp01((u * B6.period) / B6.appear),
         });
       });
     }
@@ -718,14 +729,14 @@ export function createMapLayersScene({ root, scroll }) {
           // Collective Intelligence: instead, it rises on up into one of the
           // blocks, shrinking to the block's pixel size, and fades just as it
           // lands.
-          if (groupUp > 0 && blocks.length) {
+          if (blocksIn > 0 && blocks.length) {
             const tp = blocks[Math.floor(rand(q, loop + 0.6) * blocks.length)];
             const [ox, oy] = cellXY(Math.floor(rand(q, loop + 0.9) * cellsPer));
             const nx = x + (tp.x + ox - x) * easeInOut(u), ny = y + (tp.y + oy - y) * u;
-            px += (nx - px) * groupUp;
-            py += (ny - py) * groupUp;
-            sz += (sq - sz) * u * groupUp;
-            life += (1 - clamp01((u - 0.85) / 0.15) - life) * groupUp;
+            px += (nx - px) * blocksIn;
+            py += (ny - py) * blocksIn;
+            sz += (sq - sz) * u * blocksIn;
+            life += (1 - clamp01((u - 0.85) / 0.15) - life) * blocksIn;
           }
           ctx.globalAlpha = a * after * V.alpha * life * (1 - bridgeUp);
           ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
@@ -749,7 +760,7 @@ export function createMapLayersScene({ root, scroll }) {
         };
         for (const b of blocks) {
           ctx.fillStyle = colours.ghost;
-          ctx.globalAlpha = a * G5.ghost * bridgeUp;
+          ctx.globalAlpha = a * blocksIn * G5.ghost * bridgeUp;
           for (let c = 0; c < cellsPer; c++) {
             const [ox, oy] = cellXY(c);
             ctx.fillRect(b.x + ox - sq / 2, b.y + oy - sq / 2, sq, sq);
@@ -777,7 +788,7 @@ export function createMapLayersScene({ root, scroll }) {
               sz = sq * (1 + 0.5 * Math.sin(Math.PI * Math.min(1, f * 1.5)));
               fa *= 1 - clamp01((f - 0.75) / 0.25);
             }
-            ctx.globalAlpha = a * fa;
+            ctx.globalAlpha = a * blocksIn * fa * (b.show ?? 1);
             ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
           }
         }
@@ -843,10 +854,10 @@ export function createMapLayersScene({ root, scroll }) {
     counters.forEach((el, g) => {
       const b = blocks[g];
       el.style.opacity = (b ? clamp01((bridgeUp - 0.5) / 0.5) : 0).toFixed(3);   // (once the blocks are nearly in place)
-      if (!b || !b.grey) return;
+      if (!b) return;
       let common = 0;
       for (let c = 0; c < cellsPer; c++) if (SHADES[b.type[c]] === 'common') common++;
-      const text = `${Math.round((common / cellsPer) * 100 * b.count)}%`;
+      const text = `${b.grey ? Math.round((common / cellsPer) * 100 * b.count) : 0}%`;   // (0% until the loop runs)
       const value = el.lastChild;
       if (value.textContent !== text) value.textContent = text;
       el.style.transform = `translate(${(b.x - el.offsetWidth / 2).toFixed(1)}px, ${(b.y + (grid * step) / 2 + CONFIG.bridge.space).toFixed(1)}px)`;
