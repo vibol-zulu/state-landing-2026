@@ -42,7 +42,7 @@ export const CONFIG = {
   layers: [
     { id: 'ground',     label: 'The United Kingdom',   title: 'Placeholder Headline 1',
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'boundaries', label: 'Wards & Constituents', title: 'Placeholder Headline 2',
+    { id: 'boundaries', label: 'Ward & Constituency', title: 'Placeholder Headline 2',
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
     { id: 'people',     label: 'Decision makers',      title: 'Placeholder Headline 3', rise: 1.4,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
@@ -142,8 +142,8 @@ export const CONFIG = {
   },
 
   // Citizen Voices layer: as it comes in, the decision makers' dots slide left
-  // and fade out, a picture of an institution fades in above their label, over
-  // the middle of the headline, layer 2 comes back to full strength, and
+  // and fade out, a picture of an institution fades in above their label, left
+  // of the map (as far from it as the layer labels on the right), layer 2 comes back to full strength, and
   // small pink squares bubble up from random spots on the layer 2 map, fading
   // in and out as they rise.
   voices: {
@@ -152,7 +152,6 @@ export const CONFIG = {
     gather: 0.7,                // share of the layer's rise for the dots to fade and their label to move…
                                 //   …the institution picture, the pink squares and the Citizen Voices label
                                 //   fade in over the rest
-    land: 0.38,                 // where the decision makers label and picture land, across the headline (0 = left edge, 0.5 = middle)
     squareSpace: 12,            // space between the decision makers label and the picture above it (px)
     count: 46,                  // squares in the air at once…
     countPhone: 28,             // …on phones
@@ -205,24 +204,26 @@ export const CONFIG = {
     ghostColour: '--grey-500',  // …in this colour
   },
 
-  // Bridge Ranking layer: the blocks loop more slowly. Each round a block
-  // starts all pink at once (only the first round fills up), then its minority and majority pixels fade away one by
-  // one (common ground stays pink), holds, then starts again. The blocks rise
-  // to sit level with this layer's label; under each, on one small pink line,
-  // a label and a counter of how much of the block is common ground,
-  // counting up as the other pixels fade away. Once it's counted, the
-  // common ground pixels fly one by one to the decision makers' picture:
-  // straight across, then straight down into one of its people. Style: .layers-counter in css/sections/map-layers.css.
+  // Bridge Ranking layer: as it rises, the Collective Intelligence blocks
+  // fade away. Once it's at the top, new blocks sit level with its label and
+  // loop more slowly: each round a block fades in all pink, then its minority
+  // and majority pixels fade away one by one (common ground stays pink) while
+  // a counter under it counts how much of the block is common ground. Once
+  // it's counted, the common ground pixels fly one by one straight across,
+  // then straight down into one of the people in the decision makers'
+  // picture; then it starts again. Style: .layers-counter in
+  // css/sections/map-layers.css.
   bridge: {
     label: 'Common ground',     // the small label under each block, before its counter
     space: 10,                  // space between a block and its label (px)
-    period: 7.2,                // seconds for one round…
-    fill: 0.14,                 // …the share of it spent all pink (in the first round: filling up)…
-    hold: 0.07,                 // …and a little more all pink…
-    turn: 0.2,                  // …the other pixels fading away, the counter counting…
-    pause: 0.09,                // …holding, counted…
-    deliver: 0.465,             // …the common ground pixels flying to the decision makers (the rest: empty)
-    appear: 0.3,                // seconds each new round's pink block takes to fade in
+    period: 6.35,               // seconds for one round…
+    fill: 0.07,                 // …the share of it spent all pink…
+    hold: 0.03,                 // …and a little more all pink…
+    turn: 0.227,                // …the other pixels fading away, the counter counting…
+    pause: 0.102,               // …holding, counted…
+    deliver: 0.528,             // …the common ground pixels flying to the decision makers (the rest: empty)
+    appear: 0.3,                // seconds each round's pink block takes to fade in
+    leave: 0.3,                 // as the layer rises, the Collective Intelligence blocks fade away over this much of it (0–1)
     fade: 0.3,                  // how long each pixel takes to fade away (share of `turn`)
     trip: 0.6,                  // how long each common ground pixel takes to get there (share of `deliver`)
     // Where the people are in the decision makers' picture (across it, 0–1),
@@ -244,6 +245,6 @@ export const CONFIG = {
   borderWidth: 1.2,             // nation borders
   seatWidth: 0.5,
   seatAlpha: 0.55,
-  labelGap: 28,                 // space between a layer's right edge and its label…
+  labelGap: 52,                 // space between a layer's right edge and its label…
   labelGapPhone: 14,            // …on phones
 };

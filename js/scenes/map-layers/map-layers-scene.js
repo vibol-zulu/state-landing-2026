@@ -91,8 +91,7 @@ export function createMapLayersScene({ root, scroll }) {
   let box = null;        // the outline's extent once turned: { x0, x1, y0, y1 } in units
   let colours = null;
   let drawn = '';        // what was last drawn, so a still frame is not drawn again
-  let held = null;       // Bridge Ranking: the blocks as they were when it started coming in…
-  let heldAt = 0;        // …and when (ms)
+  let heldAt = 0;        // Bridge Ranking: when its layer reached the top (ms; 0 = it isn't there)
   let blocksAt = 0;      // when Collective Intelligence last reached the top (ms; 0 = it isn't there)
   let pictureAt = null;  // the decision makers' picture, as last placed: { x, y, w, h } (top left, size)
   let dotXY = null;      // the decision makers' dots on screen (x, y, x, y …), once they can be hovered
@@ -472,29 +471,28 @@ export function createMapLayersScene({ root, scroll }) {
       x: cx + S * (box.x0 + (P ? B.atPhone : B.at) * (box.x1 - box.x0)), y: base - heights[blockLayer] + S * k * edge.y,
       ...blockAt(g, now / 1000),
     })) : [];
-    // Bridge Ranking: a longer loop. Each round a block starts all pink at
-    // once (the first round fills up from where it was), then its minority and majority pixels
-    // fade away one by one while common ground stays pink and the counter
-    // counts up; once it's counted, the common ground pixels fly one by one
-    // to the decision makers' picture; then it starts again. This loop only
-    // runs once the layer has risen all the way (scrolling back, the blocks go
-    // straight back to the Collective Intelligence loop, so nothing is sent
-    // on the way down). The first round carries on from the block as it was
-    // when the layer got there.
+    // Bridge Ranking: a longer loop. Each round a block starts all pink
+    // (fading in quickly), then its minority and majority pixels fade away
+    // one by one while common ground stays pink and the counter counts up;
+    // once it's counted, the common ground pixels fly one by one to the
+    // decision makers' picture; then it starts again. As the layer rises, the
+    // Collective Intelligence blocks fade away; this loop only starts once the
+    // layer has risen all the way (scrolling back, it stops at once, so
+    // nothing is sent on the way down).
     // Per block: `grey` (how far each cell has faded, 0–1), `fly` (how far
-    // each has flown to the picture, 0–1) and `count` (how far the counter
-    // has counted, 0–1).
+    // each has flown to the picture, 0–1), `count` (how far the counter has
+    // counted, 0–1) and `show` (how far it has faded in, 0–1).
     const B6 = CONFIG.bridge;
-    if (bridgeUp < 1 || !blocks.length) held = null;
+    // (the Collective Intelligence blocks, while Bridge Ranking rises: fading away)
+    const leaving = clamp01(1 - bridgeUp / B6.leave);
+    if (bridgeUp < 1 || !blocks.length) heldAt = 0;
     else {
-      if (!held) { held = blocks.map(({ n, order, type }) => ({ n, order, type })); heldAt = now; }
+      heldAt ||= now;
       const greyAt = B6.fill + B6.hold, fade = B6.turn * B6.fade;
       blocks.forEach((b, g) => {
-        const h = held[g];
-        // (the clock starts where the held block was in its filling)
-        const t = (now - heldAt) / 1000 / B6.period + (h.n / cellsPer) * B6.fill;
+        const t = (now - heldAt) / 1000 / B6.period;
         const round = Math.floor(t), u = t - round;
-        const { order, type } = round === 0 ? h : layout(g, round + 1000);
+        const { order, type } = layout(g, round + 1000 + g * 0.31);
         const grey = new Float32Array(cellsPer), fly = new Float32Array(cellsPer);
         const flyAt = greyAt + B6.turn + B6.pause, trip = B6.deliver * B6.trip;
         for (let c = 0; c < cellsPer; c++) {
@@ -508,11 +506,9 @@ export function createMapLayersScene({ root, scroll }) {
         }
         Object.assign(b, {
           order, type, grey, fly,
-          // (only the first round fills up; after that each round starts all pink at once)
-          n: round === 0 ? Math.floor(clamp01(u / B6.fill) * cellsPer) : cellsPer,
+          n: cellsPer,
           count: easeInOut(clamp01((u - greyAt) / B6.turn)),
-          // (each new round's pink block fades in quickly; the first carries on as it was)
-          show: round === 0 ? 1 : clamp01((u * B6.period) / B6.appear),
+          show: clamp01((u * B6.period) / B6.appear),
         });
       });
     }
@@ -788,7 +784,7 @@ export function createMapLayersScene({ root, scroll }) {
               sz = sq * (1 + 0.5 * Math.sin(Math.PI * Math.min(1, f * 1.5)));
               fa *= 1 - clamp01((f - 0.75) / 0.25);
             }
-            ctx.globalAlpha = a * blocksIn * fa * (b.show ?? 1);
+            ctx.globalAlpha = a * blocksIn * fa * (b.show ?? leaving);
             ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
           }
         }
@@ -827,13 +823,15 @@ export function createMapLayersScene({ root, scroll }) {
         if (id === 'people') el.style.whiteSpace = gather > 0 ? 'nowrap' : '';
         let x = lx, y = ey - el.offsetHeight / 2;
         // Decision makers: as its dots fade, the label slides straight across
-        // (same height) until it's over the middle of the headline. The
+        // (same height) until it's just left of the map. The
         // institution picture then comes in above it, centred on it.
         if (id === 'people') {
           if (gather > 0) {
-            // (its middle at `land` across the headline, but the picture
-            // never past the headline's left edge)
-            const mid = Math.max(intro.offsetLeft + intro.offsetWidth * V.land, intro.offsetLeft + square.offsetWidth / 2);
+            // (it and the picture, centred on each other, end the same
+            // distance left of the map as the layer labels start right of it;
+            // but never past the headline's left edge)
+            const half = Math.max(el.offsetWidth, square.offsetWidth) / 2;
+            const mid = Math.max(cx + S * box.x0 - labelGap - half, intro.offsetLeft + half);
             x += (mid - el.offsetWidth / 2 - x) * gather;
           }
           peopleLabel = { x: x + el.offsetWidth / 2, y };
@@ -853,7 +851,8 @@ export function createMapLayersScene({ root, scroll }) {
     // block), counting up as the other pixels fade away.
     counters.forEach((el, g) => {
       const b = blocks[g];
-      el.style.opacity = (b ? clamp01((bridgeUp - 0.5) / 0.5) : 0).toFixed(3);   // (once the blocks are nearly in place)
+      // (only while the loop runs: fading in with the blocks the first time)
+      el.style.opacity = (b && b.grey ? clamp01((now - heldAt) / 1000 / B6.appear) : 0).toFixed(3);
       if (!b) return;
       let common = 0;
       for (let c = 0; c < cellsPer; c++) if (SHADES[b.type[c]] === 'common') common++;

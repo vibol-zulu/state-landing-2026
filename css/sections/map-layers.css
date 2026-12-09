@@ -53,8 +53,8 @@
   pointer-events: none;
 }
 
-/* Citizen Voices: a picture of an institution for the decision makers, over
-   the middle of the headline, centred above their label. Placed and faded from JS. */
+/* Citizen Voices: a picture of an institution for the decision makers, left
+   of the map, centred above their label. Placed and faded from JS. */
 .layers-square {
   position: absolute;
   top: 0;
