@@ -162,6 +162,11 @@
           </svg>
         </div>
 
+        <!-- Section 1.1: headline over the UK map, shown during the hold (TIMELINE.ukmapTitle) -->
+        <div class="ukmap-intro">
+          <h2 class="headline">Strong democracies start with good discussions</h2>
+        </div>
+
         <!-- Section 2: image + first half of the headline, fades in once we land on the UK -->
         <div class="uk-intro">
           <!-- Looping animation. White in the video blends into the page colour. -->
@@ -189,8 +194,11 @@
 
       <!-- Section 1: interactive globe -->
       <section class="scene-section" data-section="globe" style="--length: 1.4" aria-label="Interactive globe"></section>
-      <!-- Section 2: UK map -->
-      <section class="scene-section" data-section="uk" style="--length: 3.1" aria-label="UK map"></section>
+      <!-- Section 1.1: UK map. The fly-in lands, the page holds on the UK map on its own, then zooms in closer.
+           Its length sets how long the hold lasts. -->
+      <section class="scene-section" data-section="ukmap" style="--length: 3.3" aria-label="UK map"></section>
+      <!-- Section 2: headlines over the UK map -->
+      <section class="scene-section" data-section="uk" style="--length: 2.3" aria-label="How State works"></section>
     </div>
 
     <!-- ============ Scene: scroll-scrubbed video ============

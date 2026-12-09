@@ -1,7 +1,8 @@
 /* ------------------------------------------------------------------
    Scene: globe → UK
-   Section 1 (globe): headline, "scroll down" hint, interactive globe
-   Section 2 (uk):    the canvas zooms into the UK
+   Section 1 (globe):     headline, "scroll down" hint, interactive globe
+   Section 1.1 (ukmap):   the canvas zooms into the UK and holds on it
+   Section 2 (uk):        headlines and animations over the UK map
    ------------------------------------------------------------------ */
 
 /* The stage has its own background so the blend fallback for the section 2
@@ -206,8 +207,43 @@
    in js/scenes/globe/config.js. */
 @media (max-width: 600px) {
   [data-section="globe"] { --length: 1 !important; }
-  [data-section="uk"] { --length: 2.8 !important; }
+  [data-section="ukmap"] { --length: 2.5 !important; }
 }
+
+/* Section 1.1 headline + text: top left, in the same place and style as the
+   section 1 headline. Fades in once the UK is on its own and out before
+   section 2 starts (TIMELINE.ukmapTitle / ukmapTitleOut). */
+.ukmap-intro {
+  position: absolute;
+  top: var(--headline-top);
+  left: var(--edge);
+  max-width: min(460px, 38vw);
+  pointer-events: none;
+  opacity: 0;
+}
+/* The map runs under the headline (on phones, and as the map zooms in at the
+   end of the section), so a band of page colour runs across the top of the
+   screen behind it, fading out softly below the words. It sits behind the
+   text, so it never fades the letters themselves. */
+.ukmap-intro { isolation: isolate; }
+.ukmap-intro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--headline-top));
+  bottom: -90px;
+  left: calc(-1 * var(--edge));
+  width: 100vw;
+  opacity: var(--band, 1);          /* set by globe-scene.js */
+  background: linear-gradient(to bottom,
+    var(--bg) calc(100% - 120px),
+    rgb(from var(--bg) r g b / 0.6) calc(100% - 60px),
+    rgb(from var(--bg) r g b / 0) 100%);
+}
+@media (max-width: 600px) {
+  .ukmap-intro { max-width: 80vw; }
+  .ukmap-intro .headline { font-size: clamp(22px, min(7.5vw, 7.5vh - 29px), 28px); }
+  }
 
 /* Section 2 text blocks sit over the UK map. */
 .uk-intro,

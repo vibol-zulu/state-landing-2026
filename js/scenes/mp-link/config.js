@@ -11,7 +11,7 @@
 
 // When things happen, as [section, progress 0–1] pairs.
 export const TIMELINE = {
-  draw: [['uk', 0.92], ['video', 0.10]],      // the line grows from the headline to the button
+  draw: [['uk', 0.89], ['video', 0.10]],      // the line grows from the headline to the button
   fade: [['video', 0.16], ['video', 0.28]],   // then the line and the glow fade away
 };
 

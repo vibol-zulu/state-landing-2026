@@ -3,8 +3,11 @@
 //
 // TIMELINE points are [section, 0–1]:
 //   'globe' = section 1, the interactive globe
-//   'uk'    = section 2, the zoom into the UK map
+//   'ukmap' = section 1.1, the UK map: the fly-in lands, everything but the
+//             UK fades away, then the page holds on the UK map on its own
+//   'uk'    = section 2, the headlines and animations over the UK map
 // Section lengths (in screen heights) are set in index.html with --length.
+// The length of 'ukmap' sets how long the hold lasts.
 // Phones use shorter sections and their own timings: see TIMELINE_PHONE below.
 // ---------------------------------------------------------------------------
 
@@ -19,41 +22,51 @@ export const TIMELINE = {
   rotate:      [['globe', 0.23], ['globe', 1.00]], // turn the globe so the UK faces us
 
   // Spans sections
-  zoom:        [['globe', 0.56], ['uk', 0.26]],    // fly in from the whole globe to the UK
-  push:        [['uk', 0.13], ['video', 0.00]],    // slow push into the UK that never stops: runs through
-                                                   // the rest of section 2 and on while section 3 scrolls in
+  zoom:        [['globe', 0.56], ['ukmap', 0.24]], // fly in from the whole globe to the UK
+  push:        [['ukmap', 0.12], ['video', 0.00]], // slow push into the UK that never stops: runs through
+                                                   // section 1.1, section 2 and on while section 3 scrolls in
 
-  // Section 2 — UK map
-  fade:        [['uk', 0.11], ['uk', 0.38]],       // fade out everything except the UK
-  ukFill:      [['uk', 0.20], ['uk', 0.43]],       // fade in the UK fill colour
-  caption:     [['uk', 0.20], ['uk', 0.35]],       // fade out "globe paused"
-  ukSoften:    [['uk', 0.27], ['uk', 0.42]],       // soften the UK outline, just ahead of the text
-  ukIntro:     [['uk', 0.30], ['uk', 0.51]],       // 1. citizens animation + first half of the headline fade in (left)
-  ukLink:      [['uk', 0.51], ['uk', 0.72]],       // 2. pink dashed line draws from the citizens across to the reps
-  ukOutro:     [['uk', 0.69], ['uk', 0.90]],       // 3. reps animation + second half of the headline fade in (right),
+  // Section 1.1 — the UK map on its own
+  fade:        [['ukmap', 0.10], ['ukmap', 0.36]], // fade out everything except the UK
+  ukFill:      [['ukmap', 0.19], ['ukmap', 0.40]], // fade in the UK fill colour
+  caption:     [['ukmap', 0.19], ['ukmap', 0.33]], // fade out "globe paused"
+  ukTexture:   [['ukmap', 0.03], ['ukmap', 0.32]], // the line drawing turns into a satellite picture of the UK
+  ukNations:   [['ukmap', 0.31], ['ukmap', 0.38]], // then the borders between England, Scotland and Wales fade in…
+  ukSeats:     [['ukmap', 0.36], ['ukmap', 0.46]], // …then the 650 constituencies (they fade out as section 2 starts)
+  ukmapTitle:    [['ukmap', 0.38], ['ukmap', 0.46]], // headline fades in as the UK is left on its own…
+  ukmapTitleOut: [['ukmap', 0.88], ['ukmap', 0.96]], // …stays through the closer look, and goes near the end
+                                                   // ukmap 0.46 → 0.66: hold on the whole UK
+  ukClose:     [['ukmap', 0.66], ['ukmap', 0.97]], // then zoom in closer (CONFIG.ukCloser), around the
+                                                   // middle of the screen; section 2 starts from there
+
+  // Section 2 — headlines over the UK map
+  ukSoften:    [['uk', 0.02], ['uk', 0.22]],       // soften the UK outline, just ahead of the text
+  ukIntro:     [['uk', 0.06], ['uk', 0.34]],       // 1. citizens animation + first half of the headline fade in (left)
+  ukLink:      [['uk', 0.34], ['uk', 0.62]],       // 2. pink dashed line draws from the citizens across to the reps
+  ukOutro:     [['uk', 0.58], ['uk', 0.87]],       // 3. reps animation + second half of the headline fade in (right),
                                                    //    starting as the line comes down to land
-  ukFadeOut:   [['uk', 0.56], ['uk', 1.00]],       // the UK map slowly fades away while it keeps zooming in
-  landed:      ['uk', 0.92],                       // everything in place (clicking the UK jumps here)
-                                                   // uk 0.92 → 1.00: hold, then section 3 scrolls in
+  ukFadeOut:   [['uk', 0.41], ['uk', 1.00]],       // the UK map slowly fades away while it keeps zooming in
+  landed:      ['uk', 0.89],                       // everything in place (clicking the UK jumps here)
+                                                   // uk 0.89 → 1.00: hold, then section 3 scrolls in
 };
 
-// Phones: a shorter scroll from the globe to the UK. The two sections are
-// shorter there (globe 1, uk 2.8 screens: see the phone rules in
-// css/sections/globe.css), and these timings replace the ones above. They cut
-// about a third of a screen out of the fly-in; the section 2 steps after it
-// (text, line, text) take the same amount of scrolling as on wide screens.
+// Phones: a shorter scroll from the globe to the UK and a shorter hold. The
+// sections are shorter there (globe 1, ukmap 2.5 screens: see the phone rules
+// in css/sections/globe.css), and these timings replace the ones above. The
+// section 2 steps (text, line, text) take the same scrolling as on wide screens.
 export const TIMELINE_PHONE = {
-  zoom:        [['globe', 0.56], ['uk', 0.18]],
-  push:        [['uk', 0.04], ['video', 0.00]],
-  fade:        [['uk', 0.05], ['uk', 0.31]],
-  ukFill:      [['uk', 0.11], ['uk', 0.37]],
-  caption:     [['uk', 0.11], ['uk', 0.28]],
-  ukSoften:    [['uk', 0.19], ['uk', 0.36]],
-  ukIntro:     [['uk', 0.22], ['uk', 0.46]],
-  ukLink:      [['uk', 0.46], ['uk', 0.69]],
-  ukOutro:     [['uk', 0.66], ['uk', 0.89]],
-  ukFadeOut:   [['uk', 0.51], ['uk', 1.00]],
-  landed:      ['uk', 0.91],
+  zoom:        [['globe', 0.56], ['ukmap', 0.20]],
+  push:        [['ukmap', 0.04], ['video', 0.00]],
+  fade:        [['ukmap', 0.06], ['ukmap', 0.35]],
+  ukFill:      [['ukmap', 0.12], ['ukmap', 0.42]],
+  caption:     [['ukmap', 0.12], ['ukmap', 0.31]],
+  ukTexture:   [['ukmap', 0.02], ['ukmap', 0.32]],
+  ukSoften:    [['uk', 0.01], ['uk', 0.22]],
+  ukIntro:     [['uk', 0.05], ['uk', 0.34]],
+  ukLink:      [['uk', 0.34], ['uk', 0.62]],
+  ukOutro:     [['uk', 0.59], ['uk', 0.87]],
+  ukFadeOut:   [['uk', 0.40], ['uk', 1.00]],
+  landed:      ['uk', 0.89],
 };
 
 export const CONFIG = {
@@ -67,6 +80,7 @@ export const CONFIG = {
   ukFit: 2.0,               // UK height/width as a share of the screen at the very end of the push in
                             // (over 1 = bigger than the screen; higher = stronger zoom)
   ukArrive: 0.36,           // UK size when the fly-in ends, as a share of that final size
+  ukCloser: 1.8,            // section 1.1 ends with a closer look: the map zooms in this many times more
   ukBottomGap: 0.04,        // once the UK is too tall for the screen, its south coast stays this far
                             // above the bottom edge (share of screen height) and the top runs off instead
   ukFrameMinKm2: 1,         // islets smaller than this are ignored when centring the UK (e.g. Rockall)
@@ -81,6 +95,34 @@ export const CONFIG = {
     fill: 0.45,             // fill strength (0–1; wide screens keep the fill at full strength)
   },
   ukHighResScale: 700,      // globe scale above which the detailed UK outline is used
+
+  // Satellite picture inside the UK outline, from section 1.1 (see uk-texture.js).
+  // NASA Blue Marble with shaded relief, from NASA's GIBS image service
+  // (free to use; credit NASA). Not loaded on weak connections or with data saver.
+  texture: {
+    src: 'media/uk/satellite.jpg',
+    bounds: [-11, 49.5, 2.5, 61.2],   // the area the picture covers: west, south, east, north (degrees)
+    height: 2400,                     // how big it is redrawn to fit the globe (px tall), sharp enough
+    heightPhone: 1800,                // for the closer look at the end of section 1.1; phones use less memory
+    brightness: 1.1,                  // 1 = as supplied; higher = lighter
+    soft: 0.35,                       // its strength once the section 2 text is on top (0–1)…
+    softPhone: 0.2,                   // …and on phones, where the text sits right over it
+    skipOn: ['slow-2g', '2g', '3g'],  // connection types that skip it (only Chrome/Android report these)
+  },
+
+  // Political boundaries over the satellite picture, from section 1.1 (see
+  // uk-boundaries.js). Westminster constituencies, July 2024, from the ONS
+  // (Open Government Licence: credit in the README). Shown only with the
+  // satellite picture, so they are skipped on weak connections too.
+  boundaries: {
+    src: 'data/uk-constituencies.json',
+    colour: '--paper',                // light lines, to show on the satellite picture
+    nationWidth: 1.5,                 // England / Scotland / Wales borders (px)…
+    nationAlpha: 0.9,                 // …and their strength (0–1)
+    seatWidth: 0.6,                   // constituency lines (px)…
+    seatAlpha: 0.4,                   // …and their strength (0–1)…
+    seatAlphaPhone: 0.22,             // …fainter on phones, where city seats crowd together
+  },
 
   // Colours (CSS variables from css/tokens.css)
   colours: {

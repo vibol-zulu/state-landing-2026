@@ -45,6 +45,9 @@ js/
     geo.js                 Map data loading, detail levels, culling
     globe-scene.js         Drawing + interaction
     uk-card.js             Campaign card pinned to the UK (switched off for now)
+    uk-texture.js          Satellite picture inside the UK outline from section 1.1
+    uk-texture-worker.js   Bends that picture to fit the globe, in the background
+    uk-boundaries.js       Nation borders + 650 constituency lines over that picture
   scenes/video/
     config.js              Video timing + frame settings
     video-scene.js         Loads frames, draws the one matching the scroll position
@@ -54,10 +57,12 @@ js/
     mp-link.js             Draws the dashed line from the right headline to the
                            "Find your MP" button, and makes the button glow when it lands
 data/uk-10m.json           Detailed UK outline (Natural Earth 1:10m)
+data/uk-constituencies.json  Westminster constituencies, July 2024 (ONS, simplified TopoJSON)
 fonts/Mulish/              Local Mulish font
 images/                    Card + intro images
 media/tiltshift/           Video frames (960, 1280, 1920px wide), made from Media_Assets/
 media/people/              Looping people animations for section 2 (citizens + reps, MP4 + poster)
+media/uk/satellite.jpg     Satellite picture of the UK for section 1.1 (NASA Blue Marble, see Credits)
 media/westminster/         Background picture for section 4 (JPG made from Media_Assets/Westminster/)
 media/footer/              Looping street animation above the footer (MP4 + poster), made from
                            Media_Assets/Terrace_Houses/Footer_Houses_4.mp4. Its sky is the page
@@ -102,12 +107,16 @@ scroll.between(['globe', 0.5], ['uk', 0.6])  // 0–1 between two points
 scroll.at('uk', 1)                           // scroll position (px) of a point
 ```
 
-Current sections:
+Current sections, in scroll order. The number is how we refer to a section; the
+name in backticks is its `data-section` in index.html. A section added between
+two others gets a decimal number (1.1, 1.2 …), so the numbers of the others
+never change.
 
 | # | Section | Scene | What happens |
 |---|---------|-------|--------------|
-| 1 | `globe` | globe | Spinning, draggable globe; hover states; turns to face the UK. Example discussion cards cycle bottom left |
-| 2 | `uk`    | globe | Zoom into the UK; rest fades out; UK fill fades in; UK centred, zooming in slowly the whole way; citizens animation + first half of the headline fade in on the left; a pink dashed line draws across to the right; reps animation + second half fade in on the right |
+| 1 | `globe` | globe | Spinning, draggable globe; hover states; turns to face the UK. Example discussion cards (hidden for now) |
+| 1.1 | `ukmap` | globe | Zoom into the UK; rest fades out; UK fill fades in; then the page holds on the UK map on its own (its length sets how long the hold lasts), with the headline "Strong democracies start with good discussions" top left. As it zooms in, the line drawing turns into a satellite picture of the UK (`texture` in `js/scenes/globe/config.js`), which fades back under the section 2 text. Fine light lines then show how the UK is governed: the borders between England, Scotland and Wales, and the 650 constituencies (`boundaries` in the same file). The section ends with a slow zoom in closer (`ukCloser` / `ukClose`), and section 2 starts from that closer view. The UK keeps zooming in slowly from here to section 3 |
+| 2 | `uk`    | globe | Over the UK map: citizens animation + first half of the headline fade in on the left; a pink dashed line draws across to the right; reps animation + second half fade in on the right |
 | 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). A dashed line carries on from section 2's right headline to the "Find your MP" button, which glows when the line reaches it (`js/scenes/mp-link/`) |
 | 4 | `westminster` | westminster | Full-screen picture of Parliament. No other content yet |
 | 5 | `map-layers` | map-layers | Empty for now, with a placeholder label |
@@ -135,3 +144,13 @@ scene's timeline.
 3. Create `js/scenes/my-scene/my-scene.js` returning
    `{ init, resize, update(now, dt) }` (see `globe-scene.js`).
 4. Import it in `js/main.js` and add it to `SCENES`.
+
+## Credits
+
+- Satellite picture of the UK (`media/uk/satellite.jpg`): NASA Blue Marble with
+  shaded relief, from NASA's Global Imagery Browse Services (GIBS). NASA imagery
+  is free to use; please credit NASA.
+- Map outlines: Natural Earth (public domain).
+- Constituency boundaries (`data/uk-constituencies.json`): Source: Office for
+  National Statistics licensed under the Open Government Licence v.3.0.
+  Contains OS data © Crown copyright and database right 2024.

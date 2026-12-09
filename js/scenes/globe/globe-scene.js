@@ -2,17 +2,21 @@
 // Scene: globe → UK
 //
 // Section 1 (globe): a slowly spinning line-drawn globe you can drag, with
-//   hover states on a few countries. Clicking the UK jumps to section 2.
-// Section 2 (uk): the globe turns to face the UK, zooms in, everything else
-//   fades out, and the UK outline fills in.
+//   hover states on a few countries. Clicking the UK jumps to the end of section 2.
+//   As section 1 ends, the globe turns to face the UK.
+// Section 1.1 (ukmap): it zooms in, everything else fades out, the UK outline
+//   fills in, and the page holds on the UK map on its own.
+// Section 2 (uk): headlines and animations fade in over the UK map.
 //
-// Both sections share one canvas on the scene's pinned stage.
+// All three sections share one canvas on the scene's pinned stage.
 // Timings live in config.js (TIMELINE).
 // ---------------------------------------------------------------------------
 
 import { CONFIG, TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID } from './config.js';
 import { loadGeo, pickLod, visibleParts } from './geo.js';
 import { createUkCard } from './uk-card.js';
+import { createUkTexture } from './uk-texture.js';
+import { createUkBoundaries } from './uk-boundaries.js';
 import { createKeyedVideo } from '../../ui/keyed-video.js';
 import {
   clamp, clamp01, lerp, easeInOut, easeOut, easyEase, shortestAngle, cssVar, prefersReducedMotion,
@@ -26,6 +30,7 @@ export function createGlobeScene({ root, scroll, toast }) {
   const hintEl = root.querySelector('.scroll-hint');          // section 1
   const ukHintEl = root.querySelector('.uk-hint');            // section 2
   const labelEl = root.querySelector('.map-label');    // hover country name
+  const ukmapTitleEl = root.querySelector('.ukmap-intro');   // section 1.1 headline
   const ukIntroEl = root.querySelector('.uk-intro');   // section 2 image + first half of the headline
   const ukOutroEl = root.querySelector('.uk-outro');   // section 2 second animation + second half of the headline
   const ctx = canvas.getContext('2d');
@@ -69,6 +74,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   let overGlobe = false;
   let interactive = true;
   let pointer = null;                     // last mouse position { x, y } for the label
+  let ukTexture = null;                   // satellite picture of the UK (section 1.1 on), once set up
+  let ukBounds = null;                    // nation + constituency lines over it
   let ukJumped = false;                   // the UK was clicked: show the section 2 "scroll down" hint on arrival
   let labelHidden = false;                // hide the label after a click until the hovered country changes
   let debug = '';
@@ -82,6 +89,18 @@ export function createGlobeScene({ root, scroll, toast }) {
     ukFrame = framing(geo.ukHigh);
     target = centreOf(ukFrame);
     bindPointer();
+    // Satellite picture and boundary lines for inside the UK, unless the connection is weak.
+    const c = navigator.connection;
+    const T = CONFIG.texture;
+    if (!c?.saveData && !T.skipOn.includes(c?.effectiveType)) {
+      ukTexture = createUkTexture({
+        src: T.src, bounds: T.bounds, brightness: T.brightness,
+        rotate: [-target[0], -target[1]],            // facing the UK, as the globe is from section 1.1 on
+        shape: geo.ukHigh,
+        height: phone.matches ? T.heightPhone : T.height,
+      });
+      ukBounds = createUkBoundaries({ src: CONFIG.boundaries.src, rotate: [-target[0], -target[1]] });
+    }
   }
 
   function resize() {
@@ -141,7 +160,10 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Centre of the screen, until the UK gets too tall to fit. From then on it
     // grows upwards, so its south coast stays in view and the top runs off.
     const cy = Math.min(lerp(homeY, height / 2, z), height * (1 - CONFIG.ukBottomGap) - (ukUnitH * scale) / 2);
-    projection.rotate([lon, lat]).scale(scale).translate([width / 2, cy]);
+    // Closer look at the end of section 1.1: zoom in further around the middle
+    // of the screen (the point there stays put).
+    const k = Math.pow(CONFIG.ukCloser, easeInOut(scroll.between(...TIMELINE.ukClose)));
+    projection.rotate([lon, lat]).scale(scale * k).translate([width / 2, height / 2 + (cy - height / 2) * k]);
 
     // UK card: follows the UK, fades as it turns away and as scrolling moves on.
     const anchor = CONFIG.card.anchor || target;
@@ -153,6 +175,12 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Section 1 text fades out as scrolling starts.
     introEl.style.opacity = 1 - scroll.between(...TIMELINE.intro);
     hintEl.style.opacity = 1 - scroll.between(...TIMELINE.hint);
+
+    // Section 1.1 headline + text: in while the page holds on the UK map, then out.
+    ukmapTitleEl.style.opacity = easeInOut(scroll.between(...TIMELINE.ukmapTitle) * (1 - scroll.between(...TIMELINE.ukmapTitleOut)));
+    // The band behind it: always on phones (the headline sits over the map);
+    // on wide screens only once the closer zoom brings the map up under it.
+    ukmapTitleEl.style.setProperty('--band', phone.matches ? 1 : easeInOut(scroll.between(...TIMELINE.ukClose)));
 
     // Section 2 text fades in once the UK has landed.
     reveal(ukIntroEl, scroll.between(...TIMELINE.ukIntro));
@@ -168,7 +196,10 @@ export function createGlobeScene({ root, scroll, toast }) {
     if (!interactive) hovered = null;
     updateCursor();
     updateLabel();
-    draw(f, fill, stem, scroll.between(...TIMELINE.ukSoften), 1 - scroll.between(...TIMELINE.ukFadeOut));
+    // The satellite picture only lines up once the globe has finished turning.
+    const tex = r >= 1 ? easeInOut(scroll.between(...TIMELINE.ukTexture)) : 0;
+    const lines = r >= 1 ? [easeInOut(scroll.between(...TIMELINE.ukNations)), easeInOut(scroll.between(...TIMELINE.ukSeats))] : [0, 0];
+    draw(f, fill, stem, scroll.between(...TIMELINE.ukSoften), 1 - scroll.between(...TIMELINE.ukFadeOut), tex, lines);
     drawLink(scroll.between(...TIMELINE.ukLink), now);
 
     debug = `rotate ${r.toFixed(2)}  zoom ${z.toFixed(2)}  push ${push.toFixed(2)}  fade ${f.toFixed(2)}`;
@@ -208,7 +239,9 @@ export function createGlobeScene({ root, scroll, toast }) {
   // -------------------------------------------------------------------------
 
   // `ukAlpha` is how visible the UK map is (1 = fully, 0 = faded away).
-  function draw(fade, ukFill, stem, soften, ukAlpha) {
+  // `tex` is how far the satellite picture has faded in (0–1);
+  // `lines` how far the nation and constituency lines have ([0–1, 0–1]).
+  function draw(fade, ukFill, stem, soften, ukAlpha, tex, lines) {
     const line = cssVar('--line');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -274,6 +307,25 @@ export function createGlobeScene({ root, scroll, toast }) {
       ctx.globalAlpha = ukFill * lerp(1, softFill, soften) * ukAlpha;
       ctx.fillStyle = cssVar(CONFIG.colours.ukFill);
       ctx.beginPath(); path(ukShape); ctx.fill();
+    }
+
+    // Satellite picture inside the UK: over the fill, under the outline. It
+    // fades back with the outline once the section 2 text arrives.
+    if (ukTexture && tex > 0.001) {
+      const soft = phone.matches ? CONFIG.texture.softPhone : CONFIG.texture.soft;
+      ukTexture.draw(ctx, projection, () => path(ukShape), tex * lerp(1, soft, soften) * ukAlpha);
+    }
+
+    // Boundary lines on the satellite picture (only with it: they are light
+    // lines). They go as the section 2 text arrives.
+    if (ukBounds && ukTexture?.ready && (lines[0] > 0.001 || lines[1] > 0.001)) {
+      const B = CONFIG.boundaries;
+      const keep = (1 - soften) * ukAlpha;
+      ukBounds.draw(ctx, projection, () => path(ukShape), {
+        colour: cssVar(B.colour),
+        nationWidth: B.nationWidth, nationAlpha: B.nationAlpha * lines[0] * keep,
+        seatWidth: B.seatWidth, seatAlpha: (phone.matches ? B.seatAlphaPhone : B.seatAlpha) * lines[1] * keep,
+      });
     }
 
     // UK outline. Full strength until the section 2 text arrives, then it
