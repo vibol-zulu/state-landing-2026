@@ -26,7 +26,7 @@
   <p class="wordmark">state.com</p>
   <button class="signin" type="button">Sign in</button>
 
-  <!-- Dashed line from section 2's right headline to the "Find your MP" button
+  <!-- Dashed line from the section 2 headline to the "Find your MP" button
        in section 3 (js/scenes/mp-link/). Drawn over the page, lets clicks through. -->
   <canvas class="mp-link" aria-hidden="true"></canvas>
 
@@ -162,26 +162,11 @@
           </svg>
         </div>
 
-        <!-- Section 1.1: headline over the UK map, shown during the hold (TIMELINE.ukmapTitle) -->
+        <!-- Section 2: headline over the UK map (TIMELINE.ukmapTitle). The dashed line into section 3 starts under it -->
         <div class="ukmap-intro">
           <h2 class="headline">Strong democracies start with good discussions</h2>
         </div>
 
-        <!-- Section 2: image + first half of the headline, fades in once we land on the UK -->
-        <div class="uk-intro">
-          <!-- Looping animation. White in the video blends into the page colour. -->
-          <div class="intro-img">
-            <video class="intro-video" src="media/people/citizens.mp4" poster="media/people/citizens.jpg" width="800" height="400" muted loop playsinline preload="metadata" aria-label="A row of people from different backgrounds talking, with pink squares rising above them"></video>
-          </div>
-          <h2 class="headline">State turns collective voices into clear insights&hellip;</h2>
-        </div>
-        <!-- Section 2: second animation + second half of the headline, bottom right, fades in next -->
-        <div class="uk-outro">
-          <div class="intro-img">
-            <video class="intro-video" src="media/people/reps.mp4" poster="media/people/reps.jpg" width="800" height="400" muted loop playsinline preload="metadata" aria-label="A row of people and representatives talking in pairs, with pink squares rising above them"></video>
-          </div>
-          <p class="headline">&hellip;and delivers them to the right decision makers.</p>
-        </div>
         <!-- Section 2: "scroll down" hint. Only shown after a click on the UK (wide screens) -->
         <div class="scroll-hint uk-hint">
           <span>scroll down</span>
@@ -194,11 +179,9 @@
 
       <!-- Section 1: interactive globe -->
       <section class="scene-section" data-section="globe" style="--length: 1.4" aria-label="Interactive globe"></section>
-      <!-- Section 1.1: UK map. The fly-in lands, the page holds on the UK map on its own, then zooms in closer.
+      <!-- Section 2: UK map. The fly-in lands, the page holds on the UK map on its own, then zooms in closer.
            Its length sets how long the hold lasts. -->
       <section class="scene-section" data-section="ukmap" style="--length: 3.3" aria-label="UK map"></section>
-      <!-- Section 2: headlines over the UK map -->
-      <section class="scene-section" data-section="uk" style="--length: 2.3" aria-label="How State works"></section>
     </div>
 
     <!-- ============ Scene: scroll-scrubbed video ============

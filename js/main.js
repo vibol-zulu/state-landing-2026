@@ -66,7 +66,7 @@ const video = createVideoScene({
   root: document.querySelector('[data-scene="video"]'),
   scroll,
 });
-// Dashed line that carries on from section 2 to the button in section 3.
+// Dashed line from the section 2 headline down to the button in section 3.
 const mpLink = createMpLink({
   canvas: document.querySelector('.mp-link'),
   globeRoot: document.querySelector('[data-scene="globe"]'),

@@ -27,7 +27,7 @@ css/
   sections/globe.css       Globe scene: canvas, headline, scroll hint
   sections/video.css       Video scene: full-screen canvas
   sections/discussions.css Example discussion cards, bottom left in section 1
-  sections/mp-link.css     Line from section 2 to the "Find your MP" button, and the button's glow
+  sections/mp-link.css     Line from the section 2 headline to the "Find your MP" button, and the button's glow
   sections/westminster.css Westminster scene: full-screen picture
   sections/spotlight.css   Spotlight scene: dark background, headline
   sections/footer.css      Footer
@@ -36,7 +36,7 @@ js/
   core/scroll.js           Scroll engine: section progress + smoothed scrolling
   core/utils.js            Small helpers (lerp, easing, cssVar…)
   ui/                      Page UI behaviour (progress, back-to-start, toast)
-  ui/keyed-video.js        Shows a white-background video as a cut-out (section 2 people)
+  ui/keyed-video.js        Shows a white-background video as a cut-out (not used at the moment)
   ui/card-cycle.js         Shows a stack of cards one at a time (section 1 discussion cards)
   ui/footer-menu.js        Folds the footer link lists away on phones (tap a heading to open)
   ui/play-in-view.js       Plays a looping video only while it is on screen (footer street)
@@ -45,7 +45,7 @@ js/
     geo.js                 Map data loading, detail levels, culling
     globe-scene.js         Drawing + interaction
     uk-card.js             Campaign card pinned to the UK (switched off for now)
-    uk-texture.js          Satellite picture inside the UK outline from section 1.1
+    uk-texture.js          Satellite picture inside the UK outline in section 2
     uk-texture-worker.js   Bends that picture to fit the globe, in the background
     uk-boundaries.js       Nation borders + 650 constituency lines over that picture
   scenes/video/
@@ -61,8 +61,8 @@ data/uk-constituencies.json  Westminster constituencies, July 2024 (ONS, simplif
 fonts/Mulish/              Local Mulish font
 images/                    Card + intro images
 media/tiltshift/           Video frames (960, 1280, 1920px wide), made from Media_Assets/
-media/people/              Looping people animations for section 2 (citizens + reps, MP4 + poster)
-media/uk/satellite.jpg     Satellite picture of the UK for section 1.1 (NASA Blue Marble, see Credits)
+media/people/              Looping people animations (citizens + reps, MP4 + poster; not used at the moment)
+media/uk/satellite.jpg     Satellite picture of the UK for section 2 (NASA Blue Marble, see Credits)
 media/westminster/         Background picture for section 4 (JPG made from Media_Assets/Westminster/)
 media/footer/              Looping street animation above the footer (MP4 + poster), made from
                            Media_Assets/Terrace_Houses/Footer_Houses_4.mp4. Its sky is the page
@@ -102,9 +102,9 @@ In JS, timings are written as points `[sectionName, 0–1]`, so they stay right
 when sections change length or new ones are added:
 
 ```js
-scroll.progress('uk')                        // 0–1 through the "uk" section
-scroll.between(['globe', 0.5], ['uk', 0.6])  // 0–1 between two points
-scroll.at('uk', 1)                           // scroll position (px) of a point
+scroll.progress('ukmap')                     // 0–1 through the "ukmap" section
+scroll.between(['globe', 0.5], ['ukmap', 0.6])  // 0–1 between two points
+scroll.at('ukmap', 1)                        // scroll position (px) of a point
 ```
 
 Current sections, in scroll order. The number is how we refer to a section; the
@@ -115,9 +115,8 @@ never change.
 | # | Section | Scene | What happens |
 |---|---------|-------|--------------|
 | 1 | `globe` | globe | Spinning, draggable globe; hover states; turns to face the UK. Example discussion cards (hidden for now) |
-| 1.1 | `ukmap` | globe | Zoom into the UK; rest fades out; UK fill fades in; then the page holds on the UK map on its own (its length sets how long the hold lasts), with the headline "Strong democracies start with good discussions" top left. As it zooms in, the line drawing turns into a satellite picture of the UK (`texture` in `js/scenes/globe/config.js`), which fades back under the section 2 text. Fine light lines then show how the UK is governed: the borders between England, Scotland and Wales, and the 650 constituencies (`boundaries` in the same file). The section ends with a slow zoom in closer (`ukCloser` / `ukClose`), and section 2 starts from that closer view. The UK keeps zooming in slowly from here to section 3 |
-| 2 | `uk`    | globe | Over the UK map: citizens animation + first half of the headline fade in on the left; a pink dashed line draws across to the right; reps animation + second half fade in on the right |
-| 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). A dashed line carries on from section 2's right headline to the "Find your MP" button, which glows when the line reaches it (`js/scenes/mp-link/`) |
+| 2 | `ukmap` | globe | Zoom into the UK; rest fades out; UK fill fades in; then the page holds on the UK map on its own (its length sets how long the hold lasts), with the headline "Strong democracies start with good discussions" top left. As it zooms in, the line drawing turns into a satellite picture of the UK (`texture` in `js/scenes/globe/config.js`). Fine light lines then show how the UK is governed: the borders between England, Scotland and Wales, and the 650 constituencies (`boundaries` in the same file). The section ends with a slow zoom in closer (`ukCloser` / `ukClose`); clicking the UK on the globe jumps here. The headline stays until section 3 scrolls in, and a pink dashed line starts under it |
+| 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). The dashed line carries on from the section 2 headline to the "Find your MP" button, which glows when the line reaches it (`js/scenes/mp-link/`) |
 | 4 | `westminster` | westminster | Full-screen picture of Parliament. No other content yet |
 | 5 | `map-layers` | map-layers | Empty for now, with a placeholder label |
 | 6 | `spotlight` | spotlight | Dark background (`--ink`) with a headline and sub-title top left |

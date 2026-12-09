@@ -1,16 +1,11 @@
 /* ------------------------------------------------------------------
    Scene: globe → UK
    Section 1 (globe):     headline, "scroll down" hint, interactive globe
-   Section 1.1 (ukmap):   the canvas zooms into the UK and holds on it
-   Section 2 (uk):        headlines and animations over the UK map
+   Section 2 (ukmap):     the canvas zooms into the UK, holds on it with a
+                          headline, then zooms in closer
    ------------------------------------------------------------------ */
 
-/* The stage has its own background so the blend fallback for the section 2
-   videos (see .blend below) has something to blend with. */
-[data-scene="globe"] .scene-stage {
-  background: var(--bg);
-  --uk-text-x: 14vw;   /* how far the section 2 text blocks sit in from the sides */
-}
+[data-scene="globe"] .scene-stage { background: var(--bg); }
 
 .globe-canvas {
   display: block;
@@ -156,25 +151,6 @@
   max-width: min(460px, 38vw);
   pointer-events: none;
 }
-.intro-img {
-  position: relative;
-  width: min(200px, 55%);
-  margin: 24px 0 12px;
-}
-.intro-video {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-/* Cut-out copy of the video, with its white background removed
-   (js/ui/keyed-video.js). The real video stays underneath, unseen, as the source. */
-.keyed-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.intro-img.keyed .intro-video { opacity: 0; }
 .headline {
   margin: 0;
   font: 400 clamp(26px, 3vw, 42px)/1.1 var(--font-serif);
@@ -196,9 +172,7 @@
      screen with the browser's bars tucked away, which is also the height of
      the stage.) */
   .intro { max-width: 80vw; }
-  .intro-img { margin: 12px 0 8px; }
-  .headline { font-size: 22px; }
-  .intro .headline { font-size: clamp(22px, min(7.5vw, 7.5vh - 29px), 28px); }   /* section 1 headline: bigger than the section 2 ones */
+  .intro .headline { font-size: clamp(22px, min(7.5vw, 7.5vh - 29px), 28px); }
   .intro-text { margin-top: 10px; }
 }
 
@@ -210,9 +184,9 @@
   [data-section="ukmap"] { --length: 2.5 !important; }
 }
 
-/* Section 1.1 headline + text: top left, in the same place and style as the
-   section 1 headline. Fades in once the UK is on its own and out before
-   section 2 starts (TIMELINE.ukmapTitle / ukmapTitleOut). */
+/* Section 2 headline: top left, in the same place and style as the section 1
+   headline. Fades in once the UK is on its own (TIMELINE.ukmapTitle) and stays
+   until section 3 scrolls in. The dashed line into section 3 starts under it. */
 .ukmap-intro {
   position: absolute;
   top: var(--headline-top);
@@ -243,51 +217,6 @@
 @media (max-width: 600px) {
   .ukmap-intro { max-width: 80vw; }
   .ukmap-intro .headline { font-size: clamp(22px, min(7.5vw, 7.5vh - 29px), 28px); }
-  }
-
-/* Section 2 text blocks sit over the UK map. */
-.uk-intro,
-.uk-outro {
-  position: absolute;
-  top: 50%;                   /* both centred at the same height */
-  max-width: min(460px, 30vw);
-  pointer-events: none;
-  opacity: 0;                 /* faded in from JS as you scroll */
-  transform: translateY(-50%);
-}
-/* Fallback when the cut-out videos can't run (no WebGL): blend the video's
-   white background into the map instead. Map lines then show through the people. */
-.uk-intro.blend,
-.uk-outro.blend { mix-blend-mode: multiply; }
-/* First animation + first half of the headline, on the left (see TIMELINE.ukIntro). */
-.uk-intro { left: max(var(--edge), var(--uk-text-x)); }
-.uk-intro .intro-img { margin-top: 0; }
-/* Second animation + second half of the headline, on the right (see TIMELINE.ukOutro). */
-.uk-outro {
-  right: max(var(--edge), var(--uk-text-x));
-  text-align: right;
-}
-.uk-outro .intro-img { margin: 0 0 12px auto; }   /* against the right edge */
-/* Phones: no room side by side, so the two blocks stack in one centred column:
-   animation, headline, the dashed line with the logo box on it, animation,
-   headline. The line runs straight down between them (drawLink in globe-scene.js). */
-@media (max-width: 600px) {
-  /* The column is laid out in the part of the screen you can see while the
-     browser's bars are showing (css/tokens.css), so the second block never
-     sits behind the bottom bar. */
-  [data-scene="globe"] .scene-stage { --uk-seen: calc(100vh - var(--browser-bars)); }
-  .uk-intro, .uk-outro {
-    left: 0;
-    right: 0;
-    width: fit-content;
-    max-width: 80vw;
-    margin-inline: auto;
-    text-align: center;
-    transform: none;
-  }
-  .uk-intro { top: calc(var(--uk-seen) * 0.11); }
-  .uk-outro { top: auto; bottom: calc(var(--browser-bars) + var(--uk-seen) * 0.06); }
-  .uk-intro .intro-img, .uk-outro .intro-img { width: min(200px, 56vw); margin: 0 auto 8px; }
 }
 
 /* "scroll down" hint, bottom centre. Fades out as scrolling starts.
@@ -311,9 +240,16 @@
   animation: bounce 1.6s ease-in-out infinite;
 }
 /* The same hint again in section 2, but only after a click on the UK: that
-   glides to the end of section 2 and stops, so this says there is more below.
+   glides to the end of the closer zoom and stops, so this says there is more below.
    Shown and hidden from globe-scene.js. Not on phones (no clickable globe there). */
-.uk-hint { opacity: 0; transition: opacity 0.3s ease; }
+.uk-hint {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  /* It sits over the satellite picture: a pill of page colour keeps it readable. */
+  padding: 8px 14px 6px;
+  border-radius: 999px;
+  background: rgb(from var(--bg) r g b / 0.85);
+}
 .uk-hint.show { opacity: 1; transition: opacity 0.6s ease 0.2s; }
 @media (max-width: 600px) { .uk-hint { display: none; } }
 @keyframes bounce {

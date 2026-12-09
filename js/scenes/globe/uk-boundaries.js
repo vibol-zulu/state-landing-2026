@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Political boundaries inside the UK, drawn as fine light lines over the
-// satellite picture from section 1.1 (settings: `boundaries` in ./config.js).
+// satellite picture in section 2 (settings: `boundaries` in ./config.js).
 //
 //   nations:        the borders between England, Scotland and Wales
 //                   (Northern Ireland's border is the UK outline itself)

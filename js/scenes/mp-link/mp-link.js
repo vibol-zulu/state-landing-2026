@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// MP link: dashed line from the right headline of section 2 to the
+// MP link: dashed line from the section 2 headline to the
 // "Find your MP" button in section 3 (settings: ./config.js).
 //
 // It is drawn on its own full-screen canvas, fixed over the page, because it
@@ -18,8 +18,7 @@ export function createMpLink({ canvas, globeRoot, videoRoot, scroll }) {
   const ctx = canvas.getContext('2d');
   const globeStage = globeRoot.querySelector('.scene-stage');
   const videoStage = videoRoot.querySelector('.scene-stage');
-  const headline = globeRoot.querySelector('.uk-outro');          // right headline block (section 2)
-  const headlineImg = headline.querySelector('.intro-img');
+  const headline = globeRoot.querySelector('.ukmap-intro .headline');   // section 2 headline
   const intro = videoRoot.querySelector('.video-intro');          // title block (section 3)
   const list = videoRoot.querySelector('.video-events');
   const button = intro.querySelector('.postcode-btn');
@@ -85,14 +84,13 @@ export function createMpLink({ canvas, globeRoot, videoRoot, scroll }) {
     const g = globeStage.getBoundingClientRect();
     const v = videoStage.getBoundingClientRect();
     const h = headline.getBoundingClientRect();
-    const img = headlineImg.getBoundingClientRect();
     const b = button.getBoundingClientRect();
     const title = intro.getBoundingClientRect();
     const items = list.getBoundingClientRect();
 
-    // Start: just under the headline, below the middle of its animation
-    // (the same x as where the section 2 line lands above it).
-    const sx = img.left + img.width / 2;
+    // Start: just under the headline, in line with its left edge
+    // (a little in, so the line clears the rounded corner).
+    const sx = h.left + L.width / 2 + CONFIG.startIn;
     const sy = h.bottom + L.gap;
     const turn = sy + L.rise;                 // where it turns to cross over
 

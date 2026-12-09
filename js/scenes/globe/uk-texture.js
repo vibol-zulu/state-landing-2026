@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// Satellite picture of the UK, shown inside the UK outline from section 1.1
+// Satellite picture of the UK, shown inside the UK outline in section 2
 // (settings: `texture` in ./config.js).
 //
 // The picture (NASA Blue Marble) is a flat longitude/latitude grid, but the
 // globe is curved. So once, after the page loads, the picture is redrawn the
 // way the globe shows it when it faces the UK. That only has to happen once:
-// from section 1.1 on the globe no longer turns, it only zooms, so after that
+// in section 2 the globe no longer turns, it only zooms, so after that
 // the redrawn picture just moves and scales with the map.
 //
 // The redraw runs in the background (./uk-texture-worker.js), so scrolling
