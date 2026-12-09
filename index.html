@@ -228,24 +228,26 @@
         <!-- One headline per layer (text from CONFIG.layers, added by the scene);
              each shows while its layer is the newest. -->
         <div class="layers-intro"></div>
+        <!-- Citizen Voices: the decision makers' dots become one picture (an institution) over
+             the headline, above their label (placed from JS). -->
+        <img class="layers-square" src="media/decision-makers/institution.png" alt="" aria-hidden="true">
+        <!-- Bridge Ranking: a common ground counter above each block (added and placed from JS). -->
+        <div class="layers-counters" aria-hidden="true"></div>
         <!-- One label per layer, bottom to top. Text comes from CONFIG.layers. -->
         <ul class="layers-labels" aria-label="Map layers">
           <li class="layers-label"></li>
           <li class="layers-label"></li>
           <li class="layers-label"></li>
           <li class="layers-label"></li>
+          <li class="layers-label"></li>
+          <li class="layers-label"></li>
         </ul>
-        <!-- Card over the area in focus on the decision makers layer (text from CONFIG.people). -->
-        <div class="layers-card" aria-hidden="true">
-          <span class="layers-card-photo"></span>
-          <span class="layers-card-text">
-            <span class="layers-card-role"></span>
-            <span class="layers-card-name"></span>
-          </span>
-        </div>
+        <!-- Card for the hovered dot on the decision makers layer: the MP, then
+             their area's councillors. Rows are added by the scene (text from CONFIG.people). -->
+        <div class="layers-card" aria-hidden="true"></div>
       </div>
       <!-- Section 5: Map layers. Its length sets how long the layers take to lift apart. -->
-      <section class="scene-section" data-section="map-layers" style="--length: 3" aria-label="Map layers"></section>
+      <section class="scene-section" data-section="map-layers" style="--length: 5.5" aria-label="Map layers"></section>
     </div>
 
     <!-- ============ Scene: Spotlight ============

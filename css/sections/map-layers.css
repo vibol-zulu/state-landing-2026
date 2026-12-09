@@ -53,16 +53,46 @@
   pointer-events: none;
 }
 
+/* Citizen Voices: a picture of an institution for the decision makers, over
+   the middle of the headline, centred above their label. Placed and faded from JS. */
+.layers-square {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--layers-square, 140px);
+  aspect-ratio: 946 / 644;      /* the picture's shape, so its size is known before it loads */
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Bridge Ranking: under each block, "Common ground" and how much of the
+   block it is, on one line, small and pink. Placed, filled and faded from JS. */
+.layers-counter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  font: 500 11px/1.2 var(--font);
+  color: var(--grey-500);
+  opacity: 0;
+  pointer-events: none;
+}
+.layers-counter-value { font-variant-numeric: tabular-nums; color: var(--pink-deep); }   /* the number in the darker pink */
+
 /* Card over the area in focus on the decision makers layer, placed from JS. */
 .layers-card {
   position: absolute;
   top: 0;
   left: 0;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px 8px 8px;
-  border-radius: 999px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: 0 4px 16px rgba(30, 27, 23, 0.12);
   opacity: 0;
@@ -70,26 +100,56 @@
   pointer-events: none;
   white-space: nowrap;
 }
+.layers-card-row { display: flex; align-items: center; gap: 12px; }
+.layers-card-row[hidden] { display: none; }
+/* Small heading between the MP and the councillors, with a line above. */
+.layers-card-heading {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--grey-200);
+  font: 500 11px/1.2 var(--font);
+  color: var(--grey-500);
+}
 .layers-card-photo {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 2px solid var(--pink-bright);
   /* placeholder portrait: head and shoulders */
   background:
     radial-gradient(circle at 50% 38%, #F7F3EE 0 22%, transparent 23%),
     radial-gradient(ellipse 60% 45% at 50% 100%, #F7F3EE 0 98%, transparent 100%),
     #D9D2C8;
 }
-.layers-card-text { display: flex; flex-direction: column; gap: 2px; }
-.layers-card-role { font: 500 11px/1.2 var(--font); color: var(--pink-deep); }
-.layers-card-name { font: 600 14px/1.2 var(--font-sans); color: var(--ink); }
+.layers-card-text { display: flex; flex-direction: column; gap: 5px; }
+/* Name: big and bold. Under it: a small "MP" badge, then seat · party · house in grey. */
+.layers-card-name { font: 800 17px/1.15 var(--font-sans); color: var(--ink); }
+.layers-card-meta { display: flex; align-items: center; gap: 7px; }
+.layers-card-role {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgb(from var(--blue) r g b / 0.12);
+  font: 700 10px/1.3 var(--font-sans);
+  color: var(--blue);
+}
+.layers-card-where { font: 400 12px/1.3 var(--font-sans); color: var(--grey-500); }
+/* Councillor rows: a little smaller (same badge as the MP). */
+.is-cllr .layers-card-photo { width: 30px; height: 30px; margin: 0 5px; }
+.is-cllr .layers-card-name { font-size: 14px; font-weight: 700; }
 
 @media (max-width: 600px) {
-  .layers-card { gap: 8px; padding: 6px 12px 6px 6px; }
-  .layers-card-photo { width: 24px; height: 24px; }
-  .layers-card-name { font-size: 13px; }
-  [data-section="map-layers"] { --length: 2.5 !important; }
+  .layers-square { --layers-square: 80px; }
+  /* (stacked, the label on two lines, so they don't touch) */
+  .layers-counter { flex-direction: column; align-items: center; gap: 2px; font-size: 9px; }
+  .layers-counter-label { width: min-content; white-space: normal; text-align: center; }
+  .layers-card { gap: 6px; padding: 10px 12px 10px 10px; }
+  .layers-card-row { gap: 10px; }
+  .is-cllr .layers-card-photo { width: 26px; height: 26px; margin: 0 3px; }
+  .is-cllr .layers-card-name { font-size: 13px; }
+  .layers-card-photo { width: 32px; height: 32px; }
+  .layers-card-name { font-size: 15px; }
+  .layers-card-where { font-size: 11px; }
+  [data-section="map-layers"] { --length: 4.4 !important; }
   .layers-intro { max-width: 80vw; }
   .layers-intro .headline { font-size: clamp(22px, min(7.5vw, 7.5vh - 29px), 28px); }
   /* Labels wrap onto two lines so the maps can be bigger. */

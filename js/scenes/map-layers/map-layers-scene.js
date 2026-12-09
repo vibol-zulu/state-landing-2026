@@ -6,7 +6,15 @@
 //   boundaries  how the UK is governed: nation borders + 650 constituencies
 //   people      a dot matrix in the shape of the UK, one dot per MP, with
 //               faint lines down to the layer below; hover a dot for its card
-//   community   dots where people are talking (placeholder, hidden for now)
+//   voices      Citizen Voices: the dots slide left and fade out, a big
+//               square fades in over the headline; pink squares bubble up
+//               from the layer 2 map
+//   collective  Collective Intelligence: the pink squares rise on up into
+//               three square blocks in a row, which build up pixel by pixel
+//               (three shades: minority, majority, common ground) and start
+//               again once full
+//   bridge      Bridge Ranking: above each block, a counter of how much of
+//               it is common ground
 // As you scroll, the layers lift apart one by one and their labels fade in.
 // The shapes come from one file of constituencies (ONS, July 2024): the first
 // letter of each seat's code says which nation it is in.
@@ -33,6 +41,22 @@ function mix(a, b, t) {
   return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
 }
 
+// A steady random number from 0 to 1 for a pair of numbers (the same pair
+// always gives the same number).
+function rand(a, b) {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// Mix two #rrggbb colours (t = 0: the first, 1: the second).
+function mixHex(c1, c2, t) {
+  if (t <= 0 || c1 === c2) return c1;
+  if (t >= 1) return c2;
+  const p = (c) => [1, 3, 5].map((i) => parseInt(c.trim().slice(i, i + 2), 16));
+  const a = p(c1), b = p(c2);
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+}
+
 export function createMapLayersScene({ root, scroll }) {
   const canvas = root.querySelector('.layers-canvas');
   const main = canvas.getContext('2d');
@@ -46,6 +70,18 @@ export function createMapLayersScene({ root, scroll }) {
   const labelEls = [...root.querySelectorAll('.layers-label')];
   const intro = root.querySelector('.layers-intro');
   const card = root.querySelector('.layers-card');
+  const square = root.querySelector('.layers-square');
+  const SHADES = Object.keys(CONFIG.collective.shades);   // shade names, in order (index = a pixel's type)
+  // Bridge Ranking: a common ground counter above each block.
+  const counters = layers.some((l) => l.id === 'bridge')
+    ? CONFIG.collective.blocks.map(() => {
+      const el = document.createElement('div');
+      el.className = 'layers-counter';
+      el.innerHTML = '<span class="layers-counter-label"></span><span class="layers-counter-value"></span>';
+      el.firstChild.textContent = CONFIG.bridge.label;
+      root.querySelector('.layers-counters').append(el);
+      return el;
+    }) : [];
   let titleEls = [];     // one headline + subtext block per shown layer
 
   let width = 0, height = 0, dpr = 1;
@@ -55,6 +91,9 @@ export function createMapLayersScene({ root, scroll }) {
   let box = null;        // the outline's extent once turned: { x0, x1, y0, y1 } in units
   let colours = null;
   let drawn = '';        // what was last drawn, so a still frame is not drawn again
+  let held = null;       // Bridge Ranking: the blocks as they were when it started coming in…
+  let heldAt = 0;        // …and when (ms)
+  let pictureAt = null;  // the decision makers' picture, as last placed: { x, y, w, h } (top left, size)
   let dotXY = null;      // the decision makers' dots on screen (x, y, x, y …), once they can be hovered
   let hovered = -1;      // the dot under the pointer (or tapped): its card shows
 
@@ -88,6 +127,41 @@ export function createMapLayersScene({ root, scroll }) {
     if (e.pointerType !== 'mouse') setHover(dotAt(e));
   });
 
+  // The card: one row for the MP, a small heading, then up to
+  // CONFIG.people.councillors.max rows for councillors (how many show
+  // depends on the dot: see showCard).
+  let cllrRows = [];
+  function buildCard() {
+    const Q = CONFIG.people, Cl = Q.councillors;
+    const row = (cls, name, badge, where) => {
+      const r = document.createElement('div');
+      r.className = `layers-card-row ${cls}`;
+      r.innerHTML = '<span class="layers-card-photo"></span><span class="layers-card-text">'
+        + '<span class="layers-card-name"></span><span class="layers-card-meta">'
+        + '<span class="layers-card-role"></span><span class="layers-card-where"></span></span></span>';
+      r.querySelector('.layers-card-name').textContent = name;
+      r.querySelector('.layers-card-role').textContent = badge;
+      r.querySelector('.layers-card-where').textContent = where.join(' · ');
+      return r;
+    };
+    card.append(row('is-mp', Q.name, Q.role, [Q.seat, Q.party, Q.house]));
+    const head = document.createElement('div');
+    head.className = 'layers-card-heading';
+    head.textContent = Cl.heading;
+    card.append(head);
+    cllrRows = Array.from({ length: Cl.max }, () => {
+      const r = row('is-cllr', Cl.name, Cl.role, [Cl.ward, Cl.party, Cl.council]);
+      card.append(r);
+      return r;
+    });
+  }
+  // Show the card for dot j: between min and max councillors (varies by dot).
+  function showCard(j) {
+    const { min, max } = CONFIG.people.councillors;
+    const n = min + (j % (max - min + 1));
+    cllrRows.forEach((r, i) => { r.hidden = i >= n; });
+  }
+
   async function init() {
     // One headline per shown layer.
     titleEls = layers.map((l) => {
@@ -106,8 +180,7 @@ export function createMapLayersScene({ root, scroll }) {
       intro.append(block);
       return block;
     });
-    card.querySelector('.layers-card-role').textContent = CONFIG.people.role;
-    card.querySelector('.layers-card-name').textContent = CONFIG.people.name;
+    buildCard();
     card.hidden = !layers.some((l) => l.id === 'people');
     // One label per shown layer; spare or empty labels stay hidden.
     labelEls.forEach((el, i) => {
@@ -151,7 +224,6 @@ export function createMapLayersScene({ root, scroll }) {
       nations,
       borders: toLines(topojson.mesh(topo, obj, (a, b) => a !== b && nation(a) !== nation(b))),
       seats: toLines(topojson.mesh(topo, obj, (a, b) => a !== b && nation(a) === nation(b))),
-      dots: seats.filter((_, i) => i % CONFIG.dotEvery === 0).map((f) => proj(d3.geoCentroid(f))),
     };
 
     // Satellite picture, unless the connection is weak.
@@ -177,6 +249,8 @@ export function createMapLayersScene({ root, scroll }) {
       }
     }
     geo.people = makeDots(geo.outline);
+    // Orkney and Shetland: everything north of this line (map units) is faded.
+    geo.northY = proj([-3, CONFIG.islands.north])[1];
   }
 
   // The decision makers layer: a grid of dots in the shape of the UK, one
@@ -246,12 +320,15 @@ export function createMapLayersScene({ root, scroll }) {
         nations: Object.fromEntries(Object.entries(C.ground.nations).map(([k, v]) => [k, col(v)])),
       },
       slab: col(C.slab), sheet: col(C.sheet), outline: col(C.outline), borders: col(C.borders), faded: col(C.faded),
-      seats: col(C.seats), dots: col(C.dots), shadow: C.shadow,
+      seats: col(C.seats), voices: col(C.voices), shadow: C.shadow,
       people: Object.fromEntries(Object.entries(C.people).map(([k, v]) => [k, col(v)])),
+      shades: Object.fromEntries(Object.entries(CONFIG.collective.shades).map(([k, v]) => [k, col(v.colour)])),
+      bridged: Object.fromEntries(Object.entries(CONFIG.collective.shades).map(([k, v]) => [k, col(v.bridged?.colour ?? v.colour)])),
+      ghost: col(CONFIG.collective.ghostColour),
     };
   }
 
-  function update() {
+  function update(now = performance.now()) {
     // Only draw while the stage is on screen.
     const r = root.getBoundingClientRect();
     if (!geo || r.bottom <= 0 || r.top >= innerHeight) return;
@@ -260,7 +337,12 @@ export function createMapLayersScene({ root, scroll }) {
     const n = layers.length;
     // How far each layer has lifted off the one below (the bottom one: always).
     const lifts = layers.map((l, i) => (i === 0 ? 1 : easeInOut(scroll.between(...TIMELINE.lift[l.id]))));
-    const key = lifts.map((l) => l.toFixed(4)).join() + width + 'x' + height + !!texture?.ready + hovered;
+    // Citizen Voices, and how far it has come in. While it is in, its squares
+    // move all the time, so every frame is drawn.
+    const vi = layers.findIndex((l) => l.id === 'voices');
+    const voicesUp = vi > 0 ? lifts[vi] : 0;
+    const key = lifts.map((l) => l.toFixed(4)).join() + width + 'x' + height + !!texture?.ready + hovered
+      + (voicesUp > 0 ? now : '');
     if (key === drawn) return;
     drawn = key;
 
@@ -273,7 +355,7 @@ export function createMapLayersScene({ root, scroll }) {
       el.style.opacity = (inn * (1 - out)).toFixed(3);
     });
 
-    const gap = height * (P ? CONFIG.gapPhone : CONFIG.gap);
+    let gap = height * (P ? CONFIG.gapPhone : CONFIG.gap);   // the smallest gap (it can grow: below)
     // How far each layer rises, in gaps (layers can rise further: `rise`).
     const rise = (i) => layers[i].rise ?? 1;
     let totalRise = 0;
@@ -291,16 +373,32 @@ export function createMapLayersScene({ root, scroll }) {
     const right = width - (P ? CONFIG.rightSpacePhone : CONFIG.rightSpace) - labelW - labelGap;
     // Size: as big as fits across (fit, and room for the labels) and down
     // (fitHeight, with all the gaps open). units → px.
-    const bw = box.x1 - box.x0;
+    // What's drawn, once apart: the maps (up to the top layer with a map,
+    // `mapRise` gaps up), and above them the rows of the layers without a
+    // map (their dots, blocks and labels), level with the map's right-most
+    // point, up to `totalRise` gaps up. Both must fit.
+    const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
+    let mapRise = 0;
+    for (let i = 1; i < n && ['ground', 'boundaries'].includes(layers[i].id); i++) mapRise += rise(i);
+    const avail = height * CONFIG.fitHeight;
     const S = Math.min(
       (width * (P ? CONFIG.fitPhone : CONFIG.fit)) / bw,
       (right - left) / bw,
-      (height * CONFIG.fitHeight - gap * totalRise) / (k * (box.y1 - box.y0)),
+      (avail - gap * mapRise) / (k * bh),
+      (avail - gap * totalRise) / (k * (box.y1 - edge.y)),
     );
+    // When the width sets the size (wide screens), there's height to spare:
+    // the gaps grow to fill it, up to gapMax.
+    if (totalRise > 0) {
+      const room = Math.min(
+        mapRise > 0 ? (avail - S * k * bh) / mapRise : Infinity,
+        (avail - S * k * (box.y1 - edge.y)) / totalRise,
+      );
+      gap = Math.max(gap, Math.min(room, height * (P ? CONFIG.gapMaxPhone : CONFIG.gapMax)));
+    }
     // Centred at centreX, then pushed left if the labels would not fit.
     const mid = Math.min(width * (P ? CONFIG.centreXPhone : CONFIG.centreX), right - (S * bw) / 2);
     const cx = mid - (S * (box.x0 + box.x1)) / 2;
-    const middle = height * CONFIG.centreY - (S * k * (box.y0 + box.y1)) / 2;   // middle of the stack once apart
     const labelX = cx + S * box.x1 + labelGap;
     const [cs, sn] = turnCS();
 
@@ -308,9 +406,10 @@ export function createMapLayersScene({ root, scroll }) {
     // of the one below it: it starts on top of it and lifts by up to `gap`.
     const heights = [0];
     for (let i = 1; i < n; i++) heights.push(heights[i - 1] + gap * rise(i) * lifts[i]);
-    // The bottom layer stays put: placed so the stack is centred once all the
-    // layers are up.
-    const base = middle + (gap * totalRise) / 2;
+    // The bottom layer stays put: placed so what's drawn is centred (at
+    // centreY) once all the layers are up.
+    const top = Math.min(S * k * box.y0 - gap * mapRise, S * k * edge.y - gap * totalRise);
+    const base = height * CONFIG.centreY - (top + S * k * box.y1) / 2;
 
     ctx = main;
     const screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -318,17 +417,111 @@ export function createMapLayersScene({ root, scroll }) {
     ctx.clearRect(0, 0, width, height);
 
     // A map point on layer i, on screen.
-    const put = (x, y, i) => [cx + S * (x * cs - y * sn), base - heights[i] + S * k * (x * sn + y * cs)];
+    const put = (x, y, i, dx = 0) => [cx + dx + S * (x * cs - y * sn), base - heights[i] + S * k * (x * sn + y * cs)];
+    // Citizen Voices: how far the dots have slid left (px).
+    // First the dots slide left and fade out while their label moves over the
+    // headline (`gather`); once it's there, the institution picture fades in above it.
+    const V = CONFIG.voices;
+    const gather = easeInOut(clamp01(voicesUp / V.gather));
+    const after = clamp01((voicesUp - V.gather) / (1 - V.gather));   // 0→1 once the dots have gone
+    const slide = -width * (P ? V.shiftPhone : V.shift) * gather;
+
+    // Collective Intelligence: how far it has come in, and its blocks: three
+    // squares of pixels in a row, level with the layer's label. Each one fills
+    // up pixel by pixel in a random order, stays full for a moment, then
+    // starts again (each on its own timer).
+    const ci = layers.findIndex((l) => l.id === 'collective');
+    const groupUp = ci > 0 ? lifts[ci] : 0;
+    const G5 = CONFIG.collective;
+    const sq = P ? G5.squarePhone : G5.square, step = sq + (P ? G5.spacePhone : G5.space);
+    const grid = P ? G5.gridPhone : G5.grid, cellsPer = grid * grid;
+    // Bridge Ranking: how far it has come in.
+    const bri = layers.findIndex((l) => l.id === 'bridge');
+    const bridgeUp = bri > 0 ? lifts[bri] : 0;
+    // Block g at a time (s): how many pixels are lit, in what order, and each
+    // pixel's shade (an index into SHADES; a new mix each round).
+    // A round's layout: the order the cells light in (sorted by a random
+    // number each) and each cell's shade.
+    const layout = (g, round) => {
+      const order = Array.from({ length: cellsPer }, (_, c) => c)
+        .sort((c1, c2) => rand(c1, round * 13 + g) - rand(c2, round * 13 + g));
+      const mix = G5.blocks[g].mix;
+      const type = Uint8Array.from({ length: cellsPer }, (_, c) => {
+        let r = rand(c, round * 7 + g + 77), s = 0;
+        while (s < SHADES.length - 1 && (r -= mix[SHADES[s]] ?? 0) > 0) s++;
+        return s;
+      });
+      return { order, type };
+    };
+    const blockAt = (g, time) => {
+      const p = time / G5.period + rand(g, 9.5);
+      const round = Math.floor(p);
+      const n = Math.floor(clamp01((p - round) / (1 - G5.hold)) * cellsPer);
+      return { n, ...layout(g, round) };
+    };
+    // (They sit on Collective Intelligence, and rise with Bridge Ranking to
+    // sit level with its label.)
+    const blockLayer = bri > 0 ? bri : ci;
+    const blocks = ci > 0 ? G5.blocks.map((B, g) => ({
+      x: cx + S * (box.x0 + (P ? B.atPhone : B.at) * (box.x1 - box.x0)), y: base - heights[blockLayer] + S * k * edge.y,
+      ...blockAt(g, now / 1000),
+    })) : [];
+    // Bridge Ranking: a longer loop. Each round a block starts all pink at
+    // once (the first round fills up from where it was), then its minority and majority pixels
+    // fade away one by one while common ground stays pink and the counter
+    // counts up; once it's counted, the common ground pixels fly one by one
+    // to the decision makers' picture; then it starts again. The first round
+    // carries on from the block as it was when the layer started coming in.
+    // Per block: `grey` (how far each cell has faded, 0–1), `fly` (how far
+    // each has flown to the picture, 0–1) and `count` (how far the counter
+    // has counted, 0–1).
+    const B6 = CONFIG.bridge;
+    if (bridgeUp <= 0 || !blocks.length) held = null;
+    else {
+      if (!held) { held = blocks.map(({ n, order, type }) => ({ n, order, type })); heldAt = now; }
+      const greyAt = B6.fill + B6.hold, fade = B6.turn * B6.fade;
+      blocks.forEach((b, g) => {
+        const h = held[g];
+        // (the clock starts where the held block was in its filling)
+        const t = (now - heldAt) / 1000 / B6.period + (h.n / cellsPer) * B6.fill;
+        const round = Math.floor(t), u = t - round;
+        const { order, type } = round === 0 ? h : layout(g, round + 1000);
+        const grey = new Float32Array(cellsPer), fly = new Float32Array(cellsPer);
+        const flyAt = greyAt + B6.turn + B6.pause, trip = B6.deliver * B6.trip;
+        for (let c = 0; c < cellsPer; c++) {
+          if (SHADES[type[c]] === 'common') {
+            const start = flyAt + rand(c, round * 5 + g + 3) * (B6.deliver - trip);
+            fly[c] = clamp01((u - start) / trip);
+            continue;
+          }
+          const start = greyAt + rand(c, round * 3 + g + 5) * (B6.turn - fade);
+          grey[c] = easeInOut(clamp01((u - start) / fade));
+        }
+        Object.assign(b, {
+          order, type, grey, fly,
+          // (only the first round fills up; after that each round starts all pink at once)
+          n: round === 0 ? Math.floor(clamp01(u / B6.fill) * cellsPer) : cellsPer,
+          count: easeInOut(clamp01((u - greyAt) / B6.turn)),
+        });
+      });
+    }
+    // A cell's place in a block, from its middle (px).
+    const cellXY = (c) => [((c % grid) - (grid - 1) / 2) * step, (Math.floor(c / grid) - (grid - 1) / 2) * step];
+
+    // Bridge Ranking: the height of this layer (level with its label): the
+    // counters sit there.
+    const bridgeY = bri > 0 ? base - heights[bri] + S * k * edge.y : 0;
     card.style.opacity = 0;
     dotXY = null;
+    let peopleLabel = null;           // where the decision makers label is (its top middle)
 
     for (let i = 0; i < n; i++) {
       const cy = base - heights[i];
       // Map units → this layer on screen: turned, squashed, lifted. Shapes are
       // traced with this, then stroked on screen, so lines keep their width.
       // dy: shifted down this many px (for the layer's thickness).
-      const onLayer = (dy = 0) => ctx.setTransform(
-        dpr * S * cs, dpr * S * k * sn, -dpr * S * sn, dpr * S * k * cs, dpr * cx, dpr * (cy + dy));
+      const onLayer = (dy = 0, dx = 0) => ctx.setTransform(
+        dpr * S * cs, dpr * S * k * sn, -dpr * S * sn, dpr * S * k * cs, dpr * (cx + dx), dpr * (cy + dy));
       const trace = (lines, close) => {
         ctx.beginPath();
         for (const l of lines) {
@@ -347,14 +540,17 @@ export function createMapLayersScene({ root, scroll }) {
       };
       const id = layers[i].id;
       // Dark lines turn a softer grey as the next layer rises out of this one.
-      // (Not under the decision makers layer: it has no map, so the layer
-      // below stays as it is.)
-      const next = layers[i + 1]?.id === 'people' ? 0 : lifts[i + 1] ?? 0;
+      // (Not under the decision makers or Citizen Voices layers: they have no
+      // map, so the layer below stays as it is.)
+      const noMap = (l) => ['people', 'voices', 'collective', 'bridge'].includes(l?.id);
+      const next = noMap(layers[i + 1]) ? 0 : lifts[i + 1] ?? 0;
       const soften = (colour) => mix(colour, colours.faded, next);
       // Fades in as it rises out of the layer below (the bottom layer is always there).
       // …and fades back as the next layer rises out of it.
       const alpha = (i === 0 ? 1 : clamp01(lifts[i] / CONFIG.fadeIn)) * (1 - CONFIG.dimBelow * next)
-        * (i < pi ? 1 - CONFIG.dimUnderPeople * peopleUp : 1);
+        // The layers under the decision makers fade back as they rise; layer 2
+        // comes back up as Citizen Voices comes in.
+        * (i < pi ? 1 - CONFIG.dimUnderPeople * peopleUp * (id === 'boundaries' ? 1 - voicesUp : 1) : 1);
       if (alpha <= 0.001) {           // not out yet: nothing to draw, label hidden
         if (labelEls[i]) labelEls[i].style.opacity = 0;
         continue;
@@ -365,15 +561,15 @@ export function createMapLayersScene({ root, scroll }) {
       if (id === 'people' && i > 0) {
         const C = colours.people, Q = CONFIG.people, D = geo.people;
         const drop = heights[i] - heights[i - 1];
-        if (drop > 1) {
-          const tops = D.dots.map((d) => put(d.x, d.y, i));
+        if (drop > 1 && voicesUp < 1) {
+          const tops = D.dots.map((d) => put(d.x, d.y, i, slide));
           screen();
           ctx.save();
           ctx.strokeStyle = C.line;
           ctx.lineWidth = Q.lineWidth;
           const steps = Q.lineSteps;
           for (let s = 0; s < steps; s++) {
-            ctx.globalAlpha = alpha * Q.lineAlpha * (1 - s / steps);
+            ctx.globalAlpha = alpha * Q.lineAlpha * (1 - s / steps) * (1 - gather);   // gone as the dots fade
             const y0 = (drop * s) / steps, y1 = (drop * (s + 1)) / steps;
             ctx.beginPath();
             for (const [x, y] of tops) { ctx.moveTo(x, y + y0); ctx.lineTo(x, y + y1); }
@@ -383,7 +579,11 @@ export function createMapLayersScene({ root, scroll }) {
         }
       }
 
-      const own = alpha < 0.999;      // fading: draw it on its own first
+      // Orkney and Shetland: how much they fade (the dots stay full strength).
+      // On the bottom layer they start at full strength and fade as layer 2 rises.
+      const islandsFade = noMap(layers[i]) ? 0 : (1 - CONFIG.islands.opacity) * (i === 0 ? lifts[1] ?? 0 : 1);
+      const fadeIslands = islandsFade > 0.001;
+      const own = alpha < 0.999 || fadeIslands;   // drawn on its own first, then faded
       if (own) {
         ctx = solo;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -397,7 +597,7 @@ export function createMapLayersScene({ root, scroll }) {
       const G = colours.ground;
       const thick = id === 'ground' ? G.thickness : 0;
       ctx.save();
-      const map = id !== 'people';    // the decision makers layer has no map: just its people
+      const map = !noMap(layers[i]);  // the decision makers and Citizen Voices layers have no map
       for (let t = thick; map && t >= 0; t--) {
         onLayer(t);
         trace(geo.outline, true);
@@ -435,20 +635,6 @@ export function createMapLayersScene({ root, scroll }) {
         stroke(geo.seats, false, colours.seats, CONFIG.seatWidth);
         ctx.globalAlpha = a;
         stroke(geo.borders, false, soften(colours.borders), CONFIG.borderWidth);
-      } else if (id === 'community') {
-        ctx.save();
-        screen();
-        ctx.fillStyle = colours.dots;
-        ctx.shadowColor = colours.dots;
-        ctx.shadowBlur = CONFIG.dotGlow * dpr;
-        ctx.beginPath();
-        for (const [x, y] of geo.dots) {
-          const px = cx + S * (x * cs - y * sn), py = cy + S * k * (x * sn + y * cs);
-          ctx.moveTo(px + CONFIG.dotSize, py);
-          ctx.arc(px, py, CONFIG.dotSize, 0, Math.PI * 2);
-        }
-        ctx.fill();
-        ctx.restore();
       }
 
       // UK outline
@@ -459,20 +645,24 @@ export function createMapLayersScene({ root, scroll }) {
       if (id === 'people') {
         const C = colours.people, Q = CONFIG.people, D = geo.people;
         screen();
+        // Citizen Voices: the dots slide left and fade out as they go.
         const r = Math.max(0.6, D.spacing * S * Q.dotSize);
+        ctx.globalAlpha = a * (1 - gather);
         const flat = 1 - (1 - k) * Q.dotFlat;   // dots lie on the layer, but not fully squashed (easier to see)
         const xy = new Float32Array(D.dots.length * 2);
         ctx.fillStyle = C.dot;
         ctx.beginPath();
         D.dots.forEach((d, j) => {
-          const [x, y] = put(d.x, d.y, i);
+          const [x, y] = put(d.x, d.y, i, slide);
           xy[j * 2] = x; xy[j * 2 + 1] = y;
           ctx.moveTo(x + r, y);
           ctx.ellipse(x, y, r, r * flat, 0, 0, Math.PI * 2);
         });
         ctx.fill();
-        // Hovering a dot (once the layer is up) darkens it and shows its card.
-        const live = lifts[i] > 0.8 && alpha > 0.5;
+        ctx.globalAlpha = a;
+        // Hovering a dot (once the layer is up, before it fades) darkens it
+        // and shows its card.
+        const live = lifts[i] > 0.8 && alpha > 0.5 && voicesUp < 0.05;
         dotXY = live ? xy : null;
         const h = live ? hovered : -1;
         if (h >= 0 && h < D.dots.length) {
@@ -486,11 +676,122 @@ export function createMapLayersScene({ root, scroll }) {
           ctx.beginPath();
           ctx.arc(x, y, hr, 0, Math.PI * 2);
           ctx.fill();
+          showCard(h);
           const cw = card.offsetWidth, ch = card.offsetHeight;
           const left = Math.max(8, Math.min(width - cw - 8, x - cw / 2));
-          card.style.transform = `translate(${left.toFixed(1)}px, ${(y - hr - 10 - ch).toFixed(1)}px)`;
+          // Above the dot, or below it if there isn't room above.
+          let top = y - hr - 10 - ch;
+          if (top < 60) top = y + hr + 10;
+          card.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
           card.style.opacity = 1;
         }
+      }
+
+      // Citizen Voices: small pink squares rise from random spots on the
+      // layer 2 map, fading in and out as they go. Each one loops on its own
+      // timer; where it starts changes every loop.
+      // (They fade away as Bridge Ranking comes in.)
+      if (id === 'voices' && bridgeUp < 1) {
+        const D = geo.people;
+        const bi = layers.findIndex((l) => l.id === 'boundaries');
+        const count = P ? V.countPhone : V.count, size = P ? V.sizePhone : V.size;
+        // A few more just from Orkney and Shetland (they have few spots of their own).
+        const isles = D.isles ??= D.dots.filter((d) => d.y < geo.northY);
+        const extra = isles.length ? (P ? V.islesPhone : V.isles) : 0;
+        const travel = gap * V.rise, t = now / 1000;
+        screen();
+        ctx.fillStyle = colours.voices;
+        for (let q = 0; q < count + extra; q++) {
+          const from = q < count ? D.dots : isles;
+          const tt = t / (V.periodMin + (V.periodMax - V.periodMin) * rand(q, 0.5)) + rand(q, 1.5);
+          const loop = Math.floor(tt), u = tt - loop;
+          const d = from[Math.floor(rand(q, loop) * from.length)];
+          const jx = (rand(q, loop + 0.25) - 0.5) * D.spacing, jy = (rand(q, loop + 0.75) - 0.5) * D.spacing;
+          const [x, y] = put(d.x + jx, d.y + jy, Math.max(0, bi));
+          // Depth: bigger in the south (nearer), smaller in the north (further).
+          const near = clamp01(((d.x + jx) * sn + (d.y + jy) * cs - box.y0) / (box.y1 - box.y0));
+          let sz = size * (V.far + (V.near - V.far) * near);
+          // Fades in and out as it rises, or (fadeIn false) starts at full
+          // strength and only fades out. (Only once the dots have gone.)
+          let life = V.fadeIn ? Math.sin(Math.PI * u) : Math.cos((Math.PI / 2) * u);
+          let px = x, py = y - u * travel;
+          // Collective Intelligence: instead, it rises on up into one of the
+          // blocks, shrinking to the block's pixel size, and fades just as it
+          // lands.
+          if (groupUp > 0 && blocks.length) {
+            const tp = blocks[Math.floor(rand(q, loop + 0.6) * blocks.length)];
+            const [ox, oy] = cellXY(Math.floor(rand(q, loop + 0.9) * cellsPer));
+            const nx = x + (tp.x + ox - x) * easeInOut(u), ny = y + (tp.y + oy - y) * u;
+            px += (nx - px) * groupUp;
+            py += (ny - py) * groupUp;
+            sz += (sq - sz) * u * groupUp;
+            life += (1 - clamp01((u - 0.85) / 0.15) - life) * groupUp;
+          }
+          ctx.globalAlpha = a * after * V.alpha * life * (1 - bridgeUp);
+          ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+        }
+        ctx.globalAlpha = a;
+      }
+
+      // Collective Intelligence: the three blocks, built up from soft pink
+      // pixels, filling right up, then starting again. (On Bridge Ranking they
+      // stay full; the empty cells show faintly while they fill.)
+      if (id === 'collective') {
+        screen();
+        // Each pixel's colour and strength: its shade, or on Bridge Ranking
+        // part way to grey (minority and majority only).
+        const look = (name, grey) => {
+          const from = G5.shades[name], to = from.bridged ?? from;
+          return {
+            fill: mixHex(colours.shades[name], colours.bridged[name], grey),
+            alpha: from.alpha + ((to.alpha ?? from.alpha) - from.alpha) * grey,
+          };
+        };
+        for (const b of blocks) {
+          ctx.fillStyle = colours.ghost;
+          ctx.globalAlpha = a * G5.ghost * bridgeUp;
+          for (let c = 0; c < cellsPer; c++) {
+            const [ox, oy] = cellXY(c);
+            ctx.fillRect(b.x + ox - sq / 2, b.y + oy - sq / 2, sq, sq);
+          }
+          for (let j = 0; j < b.n; j++) {
+            const c = b.order[j], { fill, alpha } = look(SHADES[b.type[c]], b.grey ? b.grey[c] : 0);
+            ctx.fillStyle = fill;
+            const [ox, oy] = cellXY(c);
+            let x = b.x + ox, y = b.y + oy, sz = sq, fa = alpha;
+            // Bridge Ranking: a common ground pixel on its way to one of the
+            // people in the decision makers' picture (a random one each):
+            // straight across to above them, then straight down into them
+            // (at an even speed along the way); it grows a little, and fades
+            // as it arrives.
+            const f = b.fly ? b.fly[c] : 0;
+            if (f > 0) {
+              if (f >= 1 || !pictureAt) continue;
+              const people = CONFIG.bridge.people;
+              const who = people[Math.floor(rand(c, b.x + 0.37) * people.length)];
+              const tx = pictureAt.x + who * pictureAt.w, ty = pictureAt.y + CONFIG.bridge.chest * pictureAt.h;
+              const across = Math.abs(tx - x), down = Math.abs(ty - y);
+              const d = easeInOut(f) * (across + down);
+              if (d < across) x += Math.sign(tx - x) * d;
+              else { x = tx; y += Math.sign(ty - y) * (d - across); }
+              sz = sq * (1 + 0.5 * Math.sin(Math.PI * Math.min(1, f * 1.5)));
+              fa *= 1 - clamp01((f - 0.75) / 0.25);
+            }
+            ctx.globalAlpha = a * fa;
+            ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+          }
+        }
+        ctx.globalAlpha = a;
+      }
+
+      // Orkney and Shetland: faded more than the rest of the layer.
+      if (own && fadeIslands) {
+        ctx.save();
+        onLayer();
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.globalAlpha = islandsFade;
+        ctx.fillRect(-10, -10, 20, geo.northY + 10);
+        ctx.restore();
       }
 
       // A fading layer: now onto the canvas, faded as a whole.
@@ -503,16 +804,62 @@ export function createMapLayersScene({ root, scroll }) {
       }
 
       // Label, out to the right of the layer.
-      const show = i === 0 ? 1 : lifts[i];
-      const ey = cy + S * k * edge.y;
+      // (Citizen Voices: takes the decision makers label's place, at the same
+      // height, once that label has moved off and the dots have gone.)
+      const show = id === 'voices' ? after : i === 0 ? 1 : lifts[i];
+      const ly = id === 'voices' && pi > 0 ? base - heights[pi] : cy;
+      const ey = ly + S * k * edge.y;
+      const lx = labelX + (id === 'people' ? slide : 0);
       const el = labelEls[i];
       if (el && !el.hidden) {
-        el.style.transform = `translate(${labelX.toFixed(1)}px, ${(ey - el.offsetHeight / 2).toFixed(1)}px)`;
+        // (On one line once it moves: on phones the labels can wrap.)
+        if (id === 'people') el.style.whiteSpace = gather > 0 ? 'nowrap' : '';
+        let x = lx, y = ey - el.offsetHeight / 2;
+        // Decision makers: as its dots fade, the label slides straight across
+        // (same height) until it's over the middle of the headline. The
+        // institution picture then comes in above it, centred on it.
+        if (id === 'people') {
+          if (gather > 0) {
+            // (its middle at `land` across the headline, but the picture
+            // never past the headline's left edge)
+            const mid = Math.max(intro.offsetLeft + intro.offsetWidth * V.land, intro.offsetLeft + square.offsetWidth / 2);
+            x += (mid - el.offsetWidth / 2 - x) * gather;
+          }
+          peopleLabel = { x: x + el.offsetWidth / 2, y };
+        }
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         el.style.opacity = show;
       }
     }
     ctx.globalAlpha = 1;
     screen();
+
+    // Citizen Voices: once the dots have gone and their label is in place,
+    // the institution picture fades in just above the label.
+
+    // Bridge Ranking: under each block, a small label, then how much of the
+    // block is common ground (common ground pixels, as a share of the whole
+    // block), counting up as the other pixels fade away.
+    counters.forEach((el, g) => {
+      const b = blocks[g];
+      el.style.opacity = (b ? clamp01((bridgeUp - 0.5) / 0.5) : 0).toFixed(3);   // (once the blocks are nearly in place)
+      if (!b || !b.grey) return;
+      let common = 0;
+      for (let c = 0; c < cellsPer; c++) if (SHADES[b.type[c]] === 'common') common++;
+      const text = `${Math.round((common / cellsPer) * 100 * b.count)}%`;
+      const value = el.lastChild;
+      if (value.textContent !== text) value.textContent = text;
+      el.style.transform = `translate(${(b.x - el.offsetWidth / 2).toFixed(1)}px, ${(b.y + (grid * step) / 2 + CONFIG.bridge.space).toFixed(1)}px)`;
+    });
+
+    square.style.opacity = after.toFixed(3);
+    if (after > 0 && peopleLabel) {
+      const sx = peopleLabel.x - square.offsetWidth / 2;
+      const sy = peopleLabel.y - V.squareSpace - square.offsetHeight;
+      square.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      pictureAt = { x: sx, y: sy, w: square.offsetWidth, h: square.offsetHeight };
+    }
+
   }
 
   return { name: 'map-layers', init, resize, update, get geo() { return geo; } };

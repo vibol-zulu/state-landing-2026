@@ -12,9 +12,11 @@
 // goes). The bottom layer and its label are there from the start.
 export const TIMELINE = {
   lift: {
-    boundaries: [['map-layers', 0.05], ['map-layers', 0.40]],
-    people:     [['map-layers', 0.45], ['map-layers', 0.80]],
-    community:  [['map-layers', 0.70], ['map-layers', 0.95]],   // hidden for now
+    boundaries: [['map-layers', 0.033], ['map-layers', 0.196]],
+    people:     [['map-layers', 0.24],  ['map-layers', 0.415]],
+    voices:     [['map-layers', 0.458], ['map-layers', 0.611]],
+    collective: [['map-layers', 0.655], ['map-layers', 0.745]],   // shorter: half a screen
+    bridge:     [['map-layers', 0.79],  ['map-layers', 0.944]],
   },
   // then: hold with the layers apart until section 6 scrolls in
 };
@@ -30,16 +32,26 @@ export const CONFIG = {
   //   boundaries  how the UK is governed: nation borders + 650 constituencies
   //   people      who decides: a dot matrix in the shape of the UK, one dot per
   //               MP (see `people` below)
-  //   community   dots where people are talking (placeholder)
+  //   voices      Citizen Voices: the dots slide left and fade out, a big
+  //               square fades in over the headline, and small pink squares bubble up from the
+  //               layer 2 map (see `voices` below)
+  //   collective  Collective Intelligence: the pink squares rise on up to this
+  //               layer into three square blocks that build up pixel by pixel
+  //               (see `collective` below)
+  //   bridge      Bridge Ranking: a common ground counter above each block
   layers: [
     { id: 'ground',     label: 'The United Kingdom',   title: 'Placeholder Headline 1',
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
     { id: 'boundaries', label: 'Wards & Constituents', title: 'Placeholder Headline 2',
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'people',     label: 'Decision makers',      title: 'Placeholder Headline 3', rise: 2,
+    { id: 'people',     label: 'Decision makers',      title: 'Placeholder Headline 3', rise: 1.4,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'community',  label: 'Your community',       title: 'Placeholder Headline 4',
-      text: 'Placeholder subtext. A sentence or two about this layer goes here.', hidden: true },
+    { id: 'voices',     label: 'Citizen Voices',       title: 'Placeholder Headline 4', rise: 0,
+      text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
+    { id: 'collective', label: 'Collective Intelligence', title: 'Placeholder Headline 5', rise: 1.5,
+      text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
+    { id: 'bridge',     label: 'Bridge Ranking',       title: 'Placeholder Headline 6',
+      text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
   ],
 
   // Satellite picture on the ground layer: off for now (the ground layer uses
@@ -62,7 +74,7 @@ export const CONFIG = {
         E: '#E3DBD1', S: '#EAE4DC', W: '#DCD3C8', N: '#D6CDC2',
       },
       edge: '#BCB1A3',          // the slab's edge, and its outline
-      thickness: 5,             // how thick it looks (px)
+      thickness: 3,             // how thick it looks (px)
       lines: '#F7F3EE',         // lines between the nations
       lineWidth: 1.6,           // (px)
     },
@@ -76,24 +88,26 @@ export const CONFIG = {
     },
     borders: '--line',          // nation borders
     seats: '--grey-500',        // constituency lines
-    dots: '--pink-bright',      // community dots
+    voices: '--pink-bright',    // Citizen Voices: the squares that bubble up
     shadow: 'rgba(30, 27, 23, 0.14)',
   },
 
   // How the stack is seen
   turn: -18,                    // turned this far on the table (degrees; minus = anticlockwise)
   squash: 0.42,                 // seen from above at an angle: heights shrink to this share (1 = straight down)
-  gap: 0.1,                     // space between layers once apart (share of screen height)…
-  gapPhone: 0.08,               // …on phones
+  gap: 0.07,                    // space between layers once apart (share of screen height)…
+  gapPhone: 0.06,               // …on phones. When there's room to spare (wide screens), the gaps
+  gapMax: 0.12,                 //   grow to fill it, up to this…
+  gapMaxPhone: 0.1,             //   …on phones
   fadeIn: 0.3,                  // a layer is fully shown once it has risen this share of the gap
   dimBelow: 0.85,               // a layer fades by this much as the next one rises out of it (0 = not at all, 1 = gone)
   dimUnderPeople: 0.6,         // as the decision makers layer rises, the layers under it fade by this much more
   fit: 0.5,                     // the stack is at most this share of the screen wide (wide screens)…
   fitPhone: 0.7,                // …and on phones
   fitHeight: 0.74,              // …and at most this share of its height, with the layers apart
-  centreX: 0.5,                 // where the stack sits across the screen (share of its width)…
-  centreXPhone: 0.42,           // …on phones (leaves room for the labels on the right)
-  centreY: 0.52,                // …and down it (share of its height): the middle of the stack once apart
+  centreX: 0.48,                // where the stack sits across the screen (share of its width)…
+  centreXPhone: 0.41,           // …on phones (leaves room for the labels on the right)
+  centreY: 0.56,                // …and down it (share of its height): the middle of the stack once apart
   rightSpace: 80,               // keep the labels this far from the right edge (px; the progress meter is there)…
   rightSpacePhone: 36,          // …on phones
 
@@ -108,8 +122,119 @@ export const CONFIG = {
     lineWidth: 0.5,             // lines down to the layer below (px)…
     lineAlpha: 0.15,            // …how strong at the top (they fade to nothing at the bottom)…
     lineSteps: 6,               // …in this many steps
-    role: 'MP',                 // card text (placeholders)
+    // Card text (placeholders): name, then a badge and "seat · party · house".
     name: 'Placeholder Name',
+    role: 'MP',
+    seat: 'Constituency',
+    party: 'Party',
+    house: 'House of Commons',
+    // Then that area's councillors: between `min` and `max` rows (it varies by dot).
+    councillors: {
+      min: 2,
+      max: 4,
+      heading: 'Your councillors',
+      name: 'Placeholder Name',
+      role: 'Cllr',
+      ward: 'Ward',
+      party: 'Party',
+      council: 'Council',
+    },
+  },
+
+  // Citizen Voices layer: as it comes in, the decision makers' dots slide left
+  // and fade out, a picture of an institution fades in above their label, over
+  // the middle of the headline, layer 2 comes back to full strength, and
+  // small pink squares bubble up from random spots on the layer 2 map, fading
+  // in and out as they rise.
+  voices: {
+    shift: 0.2,                 // how far the dots slide left (share of the screen width)…
+    shiftPhone: 0.03,           // …on phones (little room there)
+    gather: 0.7,                // share of the layer's rise for the dots to fade and their label to move…
+                                //   …the institution picture, the pink squares and the Citizen Voices label
+                                //   fade in over the rest
+    land: 0.38,                 // where the decision makers label and picture land, across the headline (0 = left edge, 0.5 = middle)
+    squareSpace: 12,            // space between the decision makers label and the picture above it (px)
+    count: 46,                  // squares in the air at once…
+    countPhone: 28,             // …on phones
+    isles: 6,                   // plus this many rising just from Orkney and Shetland…
+    islesPhone: 4,              // …on phones
+    size: 4,                    // square size (px)…
+    sizePhone: 3,               // …on phones
+    near: 1.7,                  // depth: size in the far south (× size)…
+    far: 0.45,                  // …and in the far north (in between: in between)
+    rise: 1.2,                  // how high they travel (in gaps)
+    periodMin: 2.6,             // each takes between this…
+    periodMax: 4.6,             // …and this many seconds to rise
+    alpha: 0.9,                 // how strong they are at their brightest
+    fadeIn: false,              // true: each fades in as it starts; false: starts at full strength, then fades out
+  },
+
+  // Collective Intelligence layer: as it comes in, the pink squares rise on
+  // up to it (instead of fading out on the way) into three square blocks in a
+  // row, level with the layer's label. Each block fills up pixel by pixel in a
+  // random order, stays full for a moment, then starts again. Its pixels come
+  // in three shades of pink: minority (light), majority (medium) and common
+  // ground (deep, in all three blocks: what Bridge Ranking counts). On
+  // Bridge Ranking, minority and majority fade away (see `bridge` below).
+  collective: {
+    // The blocks, left to right: `at` where it sits across the map (share of
+    // its width), `atPhone` on phones (clear of the decision makers' square on
+    // the left); `mix` the share of its pixels in each shade.
+    blocks: [
+      { at: 0.26, atPhone: 0.52, mix: { minority: 0.5,  majority: 0.32, common: 0.18 } },
+      { at: 0.54, atPhone: 0.73, mix: { minority: 0.3,  majority: 0.42, common: 0.28 } },
+      { at: 0.82, atPhone: 0.94, mix: { minority: 0.2,  majority: 0.58, common: 0.22 } },
+    ],
+    // The pixels' colours, and how strong (0–1).
+    // `bridged`: what they turn into on Bridge Ranking (alpha 0: they fade away).
+    shades: {
+      minority: { colour: '--pink-bright', alpha: 0.22, bridged: { alpha: 0 } },
+      majority: { colour: '--pink-bright', alpha: 0.5,  bridged: { alpha: 0 } },
+      common:   { colour: '--pink-deep',   alpha: 1 },
+    },
+    grid: 9,                    // pixels along each side of a block…
+    gridPhone: 7,               // …on phones
+    square: 3.5,                // pixel size (px)…
+    squarePhone: 2.5,           // …on phones
+    space: 1.5,                 // space between pixels (px)…
+    spacePhone: 1,              // …on phones
+    period: 7,                  // seconds for a block to fill and start again…
+    hold: 0.15,                 // …the share of that it stays at its fullest
+    ghost: 0,                   // on Bridge Ranking: how strong the empty pixels show while a block fills (0 = not at all)…
+    ghostColour: '--grey-500',  // …in this colour
+  },
+
+  // Bridge Ranking layer: the blocks loop more slowly. Each round a block
+  // starts all pink at once (only the first round fills up), then its minority and majority pixels fade away one by
+  // one (common ground stays pink), holds, then starts again. The blocks rise
+  // to sit level with this layer's label; under each, on one small pink line,
+  // a label and a counter of how much of the block is common ground,
+  // counting up as the other pixels fade away. Once it's counted, the
+  // common ground pixels fly one by one to the decision makers' picture:
+  // straight across, then straight down into one of its people. Style: .layers-counter in css/sections/map-layers.css.
+  bridge: {
+    label: 'Common ground',     // the small label under each block, before its counter
+    space: 10,                  // space between a block and its label (px)
+    period: 8,                  // seconds for one round…
+    fill: 0.12,                 // …the share of it spent all pink (in the first round: filling up)…
+    hold: 0.06,                 // …and a little more all pink…
+    turn: 0.18,                 // …the other pixels fading away, the counter counting…
+    pause: 0.08,                // …holding, counted…
+    deliver: 0.42,              // …the common ground pixels flying to the decision makers (the rest: empty)
+    fade: 0.3,                  // how long each pixel takes to fade away (share of `turn`)
+    trip: 0.6,                  // how long each common ground pixel takes to get there (share of `deliver`)
+    // Where the people are in the decision makers' picture (across it, 0–1),
+    // and how far down it the pixels drop to (0–1): each pixel goes to one.
+    people: [0.23, 0.35, 0.49, 0.63, 0.73, 0.84],
+    chest: 0.6,
+  },
+
+  // Orkney and Shetland (the islands off the north of Scotland) are faded on
+  // the map layers, so they don't pull the eye (not the decision makers' dots).
+  // On the bottom layer they start at full strength and fade as layer 2 rises.
+  islands: {
+    north: 58.72,               // everything north of this latitude (just above mainland Scotland)…
+    opacity: 0.4,               // …is shown this strong (1 = like the rest)
   },
 
   // Lines and dots (px)
@@ -117,9 +242,6 @@ export const CONFIG = {
   borderWidth: 1.2,             // nation borders
   seatWidth: 0.5,
   seatAlpha: 0.55,
-  dotEvery: 9,                  // one community dot for every this many constituencies
-  dotSize: 2.4,                 // dot radius
-  dotGlow: 8,                   // glow around each dot (0 = none)
   labelGap: 28,                 // space between a layer's right edge and its label…
   labelGapPhone: 14,            // …on phones
 };
