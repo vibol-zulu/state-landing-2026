@@ -27,7 +27,6 @@ css/
   sections/globe.css       Globe scene: canvas, headline, scroll hint
   sections/video.css       Video scene: full-screen canvas
   sections/discussions.css Example discussion cards, bottom left in section 1
-  sections/mp-link.css     Line from the section 2 headline to the "Find your MP" button, and the button's glow
   sections/westminster.css Westminster scene: full-screen picture
   sections/spotlight.css   Spotlight scene: dark background, headline
   sections/footer.css      Footer
@@ -48,14 +47,11 @@ js/
     uk-texture.js          Satellite picture inside the UK outline in section 2
     uk-texture-worker.js   Bends that picture to fit the globe, in the background
     uk-boundaries.js       Nation borders + 650 constituency lines over that picture
+    tilt.js                Leans the map back in section 2 (perspective, drawn on the canvas)
   scenes/video/
     config.js              Video timing + frame settings
     video-scene.js         Loads frames, draws the one matching the scroll position
                            (one still frame only on weak connections)
-  scenes/mp-link/
-    config.js              Timing + settings for the line from section 2 to section 3
-    mp-link.js             Draws the dashed line from the right headline to the
-                           "Find your MP" button, and makes the button glow when it lands
 data/uk-10m.json           Detailed UK outline (Natural Earth 1:10m)
 data/uk-constituencies.json  Westminster constituencies, July 2024 (ONS, simplified TopoJSON)
 fonts/Mulish/              Local Mulish font
@@ -115,8 +111,8 @@ never change.
 | # | Section | Scene | What happens |
 |---|---------|-------|--------------|
 | 1 | `globe` | globe | Spinning, draggable globe; hover states; turns to face the UK. Example discussion cards (hidden for now) |
-| 2 | `ukmap` | globe | Zoom into the UK; rest fades out; UK fill fades in; then the page holds on the UK map on its own (its length sets how long the hold lasts), with the headline "Strong democracies start with good discussions" top left. As it zooms in, the line drawing turns into a satellite picture of the UK (`texture` in `js/scenes/globe/config.js`). Fine light lines then show how the UK is governed: the borders between England, Scotland and Wales, and the 650 constituencies (`boundaries` in the same file). The section ends with a slow zoom in closer (`ukCloser` / `ukClose`); clicking the UK on the globe jumps here. The headline stays until section 3 scrolls in, and a pink dashed line starts under it |
-| 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). The dashed line carries on from the section 2 headline to the "Find your MP" button, which glows when the line reaches it (`js/scenes/mp-link/`) |
+| 2 | `ukmap` | globe | Zoom into the UK; rest fades out; UK fill fades in; then the page holds on the UK map on its own (its length sets how long the hold lasts), with a headline top left (placeholder for now). As it zooms in, the line drawing turns into a satellite picture of the UK (`texture` in `js/scenes/globe/config.js`). Fine light lines then show how the UK is governed: the borders between England, Scotland and Wales, and the 650 constituencies (`boundaries` in the same file). As it lands, the map leans back so the north runs off into the distance; it leans further whenever needed to keep the north below the headline (`ukTilt`, drawn by `tilt.js`). The section ends with a slow zoom in closer (`ukCloser` / `ukClose`); clicking the UK on the globe jumps here. The headline stays until section 3 scrolls in |
+| 3 | `video` | video | Full-screen video that plays / reverses with scrolling (frames in `media/tiltshift/`); title, subtitle and postcode search top left; three placeholder bullets appear in turn top right (bottom left on phones). |
 | 4 | `westminster` | westminster | Full-screen picture of Parliament. No other content yet |
 | 5 | `map-layers` | map-layers | Empty for now, with a placeholder label |
 | 6 | `spotlight` | spotlight | Dark background (`--ink`) with a headline and sub-title top left |

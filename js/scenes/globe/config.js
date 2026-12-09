@@ -23,6 +23,10 @@ export const TIMELINE = {
 
   // Spans sections
   zoom:        [['globe', 0.56], ['ukmap', 0.24]], // fly in from the whole globe to the UK
+  ukTilt:      [['globe', 0.45], ['ukmap', 0.30]], // the globe starts leaning back halfway through section 1 and
+                                                   // carries on as it lands on the UK (CONFIG.ukTilt)
+  ukmapTitle:  [['globe', 0.45], ['globe', 0.65]], // the section 2 headline fades in as the globe starts leaning
+                                                   // back (it stays until section 3 scrolls in)
   push:        [['ukmap', 0.12], ['video', 0.00]], // slow push into the UK that never stops: runs through
                                                    // section 2 and on while section 3 scrolls in
 
@@ -33,12 +37,9 @@ export const TIMELINE = {
   ukTexture:   [['ukmap', 0.03], ['ukmap', 0.32]], // the line drawing turns into a satellite picture of the UK
   ukNations:   [['ukmap', 0.31], ['ukmap', 0.38]], // then the borders between England, Scotland and Wales fade in…
   ukSeats:     [['ukmap', 0.36], ['ukmap', 0.46]], // …then the 650 constituencies
-  ukmapTitle:  [['ukmap', 0.38], ['ukmap', 0.46]], // headline fades in (it stays until section 3 scrolls in)
                                                    // ukmap 0.46 → 0.62: hold on the whole UK
-  ukClose:     [['ukmap', 0.62], ['ukmap', 0.90]], // then zoom in closer (CONFIG.ukCloser), around the middle of the screen
+  ukClose:     [['ukmap', 0.62], ['ukmap', 0.90]], // then zoom in closer (CONFIG.ukCloser); it leans further as needed
   landed:      ['ukmap', 0.91],                    // everything in place (clicking the UK jumps here)
-                                                   // ukmap 0.92 →: the dashed line draws down into section 3
-                                                   // (js/scenes/mp-link/config.js)
 };
 
 // Phones: a shorter scroll from the globe to the UK and a shorter hold. The
@@ -64,7 +65,21 @@ export const CONFIG = {
   ukFit: 2.0,               // UK height/width as a share of the screen at the very end of the push in
                             // (over 1 = bigger than the screen; higher = stronger zoom)
   ukArrive: 0.36,           // UK size when the fly-in ends, as a share of that final size
-  ukCloser: 1.8,            // section 2 ends with a closer look: the map zooms in this many times more
+  ukCloser: 2.8,            // section 2 ends with a closer look: the map zooms in this many times more…
+  ukCloseAt: 0.67,          // …growing from this point on the screen (share of its height from the top:
+                            // 0.67 = the bottom third), which stays put
+  ukHeadlineGap: 0.03,      // section 2: the north of the UK stays at least this far below the headline
+                            // (share of screen height): the map leans back further to keep it there
+  ukTilt: {                 // section 2: the map leans back about the bottom of the screen, so the north runs
+                            // off into the distance and the top of the screen stays clear for the headline
+    min: 18,                // it always leans at least this far once landed (degrees; 0 = flat on)…
+    max: 62,                // …and further when needed to keep the north below the headline, up to this
+    perspective: 1.5,       // viewing distance, as a share of the screen height (lower = stronger depth)
+    dive: {                 // during the closer look it dips towards us, like heading down to the ground:
+      angle: 3,             // it leans this much less by the end (degrees; the north may come up a little)…
+      perspective: 1.0,     // …and the depth deepens to this viewing distance (share of screen height)
+    },
+  },
   ukBottomGap: 0.04,        // once the UK is too tall for the screen, its south coast stays this far
                             // above the bottom edge (share of screen height) and the top runs off instead
   ukFrameMinKm2: 1,         // islets smaller than this are ignored when centring the UK (e.g. Rockall)
@@ -110,18 +125,6 @@ export const CONFIG = {
     ukFill: '--surface',    // UK fill once landed
   },
   hoverLineWidth: 1.75,     // outline width on a hovered country
-
-  // Look of the dashed line from the section 2 headline into section 3
-  // (drawn by js/scenes/mp-link/)
-  link: {
-    colour: '--pink-deep',
-    width: 2,               // line width (px)
-    dash: [6, 7],           // dash length, gap length (px). Dashes are always exactly this long;
-                            // gaps flex a little so each run starts and ends on a whole dash
-    gap: 10,                // space between the headline and the start of the line (px)
-    rise: 34,               // how far the line drops below the headline before it turns across (px)
-    radius: 6,              // corner rounding (px)
-  },
 
   // UK card (section 1): pinned to the UK, placed above it when there's room, else beside it
   card: {

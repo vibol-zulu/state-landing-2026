@@ -12,7 +12,6 @@ import { createBackToStart } from './ui/back-to-start.js';
 import { createToast } from './ui/toast.js';
 import { createGlobeScene } from './scenes/globe/globe-scene.js';
 import { createVideoScene } from './scenes/video/video-scene.js';
-import { createMpLink } from './scenes/mp-link/mp-link.js';
 
 const SETTINGS = {
   smoothing: 0.08,      // scroll easing (lower = softer, higher = snappier)
@@ -66,14 +65,7 @@ const video = createVideoScene({
   root: document.querySelector('[data-scene="video"]'),
   scroll,
 });
-// Dashed line from the section 2 headline down to the button in section 3.
-const mpLink = createMpLink({
-  canvas: document.querySelector('.mp-link'),
-  globeRoot: document.querySelector('[data-scene="globe"]'),
-  videoRoot: document.querySelector('[data-scene="video"]'),
-  scroll,
-});
-const SCENES = [globe, video, mpLink];
+const SCENES = [globe, video];
 
 // Optional timing readout: add ?debug to the URL (also exposes window.STATE for the console).
 const DEBUG = new URLSearchParams(location.search).has('debug');

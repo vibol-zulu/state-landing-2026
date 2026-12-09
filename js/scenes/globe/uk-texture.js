@@ -13,6 +13,8 @@
 // stays a line drawing.
 // ---------------------------------------------------------------------------
 
+const STRIP = 3;   // height of each strip when the map is tilted (screen px)
+
 export function createUkTexture({ src, bounds, rotate, shape, height, brightness = 1 }) {
   let pic = null;       // the redrawn picture, once ready
   let box = null;       // where it sits on a globe of radius 1: { x, y, k } (k = picture px per unit)
@@ -39,19 +41,39 @@ export function createUkTexture({ src, bounds, rotate, shape, height, brightness
     worker.postMessage(job);
   }
 
-  // Draw the picture, clipped to the UK outline, where `projection` puts it.
-  // Only lines up once the globe has finished turning to face the UK.
-  function draw(ctx, projection, tracePath, alpha) {
+  // Draw the picture, clipped to the UK outline, where `projection` puts it,
+  // leaned back by `tilt` (see tilt.js). Only lines up once the globe has
+  // finished turning to face the UK. `screenH` is the screen height (px).
+  function draw(ctx, projection, tilt, tracePath, alpha, screenH) {
     if (!pic || alpha <= 0.001) return;
     const s = projection.scale();
     const [tx, ty] = projection.translate();
+    const x = tx + box.x * s, y = ty + box.y * s;                      // where it goes, untilted
+    const w = (pic.width / box.k) * s, h = (pic.height / box.k) * s;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.beginPath();
     tracePath();
     ctx.clip();
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(pic, tx + box.x * s, ty + box.y * s, (pic.width / box.k) * s, (pic.height / box.k) * s);
+    if (!tilt.on) {
+      ctx.drawImage(pic, x, y, w, h);
+    } else {
+      // Tilted: level strips a few px tall, top to bottom of the screen. Each
+      // one shows the rows of the picture that land there, shrunk to fit.
+      const toSrc = pic.height / h;
+      const top = Math.max(0, Math.floor(tilt.rowY(y)));
+      const bottom = Math.min(screenH, Math.ceil(tilt.rowY(y + h)));
+      for (let Y = top; Y < bottom; Y += STRIP) {
+        const y1 = tilt.canvasY(Y), y2 = tilt.canvasY(Y + STRIP);
+        if (!isFinite(y1)) continue;
+        const sy1 = Math.max(0, (y1 - y) * toSrc), sy2 = Math.min(pic.height, (y2 - y) * toSrc);
+        if (sy2 <= sy1) continue;
+        const k = tilt.scaleAt((y1 + y2) / 2);
+        const [sx] = tilt.point(x, (y1 + y2) / 2);
+        ctx.drawImage(pic, 0, sy1, pic.width, sy2 - sy1, sx, Y, w * k, STRIP + 0.5);   // + 0.5: no hairline gaps
+      }
+    }
     ctx.restore();
   }
 

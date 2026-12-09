@@ -17,6 +17,7 @@ import { loadGeo, pickLod, visibleParts } from './geo.js';
 import { createUkCard } from './uk-card.js';
 import { createUkTexture } from './uk-texture.js';
 import { createUkBoundaries } from './uk-boundaries.js';
+import { createTilt } from './tilt.js';
 import {
   clamp, clamp01, lerp, easeInOut, easeOut, shortestAngle, cssVar, prefersReducedMotion,
 } from '../../core/utils.js';
@@ -36,7 +37,10 @@ export function createGlobeScene({ root, scroll, toast }) {
   cardEl.hidden = !CONFIG.card.enabled;
 
   const projection = d3.geoOrthographic().clipAngle(90).precision(0.3);
-  const path = d3.geoPath(projection, ctx);
+  // Section 2 leans the map back (tilt.js). Everything is drawn through the
+  // tilt; with no tilt it changes nothing.
+  const tilt = createTilt();
+  const path = d3.geoPath({ stream: (out) => projection.stream(tilt.stream(out)) }, ctx);
   const graticule = d3.geoGraticule10();
   const sphere = { type: 'Sphere' };
   const reduceMotion = prefersReducedMotion();
@@ -148,11 +152,33 @@ export function createGlobeScene({ root, scroll, toast }) {
     const scale = globeScale * Math.pow(landScale / globeScale, z) * Math.pow(endScale / landScale, push);
     // Centre of the screen, until the UK gets too tall to fit. From then on it
     // grows upwards, so its south coast stays in view and the top runs off.
-    const cy = Math.min(lerp(homeY, height / 2, z), height * (1 - CONFIG.ukBottomGap) - (ukUnitH * scale) / 2);
-    // Closer look at the end of section 2: zoom in further around the middle
-    // of the screen (the point there stays put).
+    const cy0 = Math.min(lerp(homeY, height / 2, z), height * (1 - CONFIG.ukBottomGap) - (ukUnitH * scale) / 2);
+    // Closer look at the end of section 2: it grows from a point a third of
+    // the way up the screen (that point stays put).
     const k = Math.pow(CONFIG.ukCloser, easeInOut(scroll.between(...TIMELINE.ukClose)));
-    projection.rotate([lon, lat]).scale(scale * k).translate([width / 2, height / 2 + (cy - height / 2) * k]);
+    const ay = height * CONFIG.ukCloseAt;
+    const cy = ay + (cy0 - ay) * k;
+    projection.rotate([lon, lat]).scale(scale * k).translate([width / 2, cy]);
+
+    // Section 2: the map leans back, so the north runs off into the distance.
+    // It leans at least `min`, and further whenever that's needed to keep the
+    // north of the UK below the headline as the map grows (up to `max`).
+    // In the closer look it then dips back towards us and the depth deepens,
+    // like a ship heading down towards the ground (`dive`).
+    const T = CONFIG.ukTilt;
+    const tiltIn = easeInOut(scroll.between(...TIMELINE.ukTilt));
+    const dive = easeInOut(scroll.between(...TIMELINE.ukClose));
+    tilt.set(0, 1, 0, 0);
+    if (tiltIn > 0) {
+      const dist = height * lerp(T.perspective, T.dive.perspective, dive);
+      tilt.set(0, dist, width / 2, height);
+      const north = height - (cy - (ukUnitH * scale * k) / 2);   // UK's north edge: px up from the bottom
+      const room = height - (ukmapTitleEl.offsetTop + ukmapTitleEl.offsetHeight + height * CONFIG.ukHeadlineGap);
+      const rad = Math.PI / 180;
+      const fit = Math.min(T.max * rad, Math.max(T.min * rad, tilt.angleToFit(north, room)));
+      const angle = Math.max(T.min * rad, fit - T.dive.angle * rad * dive);
+      tilt.set(angle * tiltIn, dist, width / 2, height);
+    }
 
     // UK card: follows the UK, fades as it turns away and as scrolling moves on.
     const anchor = CONFIG.card.anchor || target;
@@ -165,12 +191,9 @@ export function createGlobeScene({ root, scroll, toast }) {
     introEl.style.opacity = 1 - scroll.between(...TIMELINE.intro);
     hintEl.style.opacity = 1 - scroll.between(...TIMELINE.hint);
 
-    // Section 2 headline: in once the UK is on its own, then it stays (it
+    // Section 2 headline: in as the globe starts leaning back, then it stays (it
     // scrolls away with the stage as section 3 comes in).
     ukmapTitleEl.style.opacity = easeInOut(scroll.between(...TIMELINE.ukmapTitle));
-    // The band behind it: always on phones (the headline sits over the map);
-    // on wide screens only once the closer zoom brings the map up under it.
-    ukmapTitleEl.style.setProperty('--band', phone.matches ? 1 : easeInOut(scroll.between(...TIMELINE.ukClose)));
 
     // Section 2 "scroll down" hint: only after a click on the UK. The glide
     // stops on the landed frame, so the hint says there is more below. It goes
@@ -223,7 +246,9 @@ export function createGlobeScene({ root, scroll, toast }) {
 
     const globeAlpha = 1 - fade;
     const lod = globeAlpha > 0.001 ? pickLod(geo.lods, projection.scale()) : null;
-    const visible = (parts, type, minPx) => visibleParts(parts, type, minPx, projection, width, height);
+    // Leaning back brings in more of the map above the top edge, so look further.
+    const reach = tilt.on ? Math.min(height * 4, 2 * (height - tilt.canvasY(0))) : height;
+    const visible = (parts, type, minPx) => visibleParts(parts, type, minPx, projection, width, reach);
     // Switch to the detailed UK outline once zoomed in far enough to see it.
     const ukShape = projection.scale() > CONFIG.ukHighResScale ? geo.ukHigh : geo.ukLow;
 
@@ -280,13 +305,13 @@ export function createGlobeScene({ root, scroll, toast }) {
 
     // Satellite picture inside the UK: over the fill, under the outline.
     if (ukTexture && tex > 0.001) {
-      ukTexture.draw(ctx, projection, () => path(ukShape), tex);
+      ukTexture.draw(ctx, projection, tilt, () => path(ukShape), tex, height);
     }
 
     // Boundary lines on the satellite picture (only with it: they are light lines).
     if (ukBounds && ukTexture?.ready && (lines[0] > 0.001 || lines[1] > 0.001)) {
       const B = CONFIG.boundaries;
-      ukBounds.draw(ctx, projection, () => path(ukShape), {
+      ukBounds.draw(ctx, projection, tilt, () => path(ukShape), {
         colour: cssVar(B.colour),
         nationWidth: B.nationWidth, nationAlpha: B.nationAlpha * lines[0],
         seatWidth: B.seatWidth, seatAlpha: (phone.matches ? B.seatAlphaPhone : B.seatAlpha) * lines[1],

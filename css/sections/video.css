@@ -89,15 +89,10 @@
   }
   .video-events { top: auto; right: auto; bottom: calc(24px + var(--browser-bars)); left: var(--edge); width: min(420px, 78vw); }   /* clear of the browser's bottom bar */
   .video-events li { padding: 9px 0; font-size: 13px; }
-  /* The dashed line comes straight down into the middle of the button
-     (js/scenes/mp-link/). It needs a clear run, between the text and "Sign in":
-     --line-x is how far in from the right edge that run is. The title and text
-     stay narrow to keep clear of it, and the search box is cut short so that
-     the middle of the button sits right under it. */
-  .video-intro { max-width: none; right: var(--edge); --line-x: 90px; --btn-w: 126px; }
-  .video-title { max-width: calc(100% - var(--line-x) - 18px); font-size: 30px; }
-  .video-text { max-width: calc(100% - var(--line-x) - 18px); margin-top: 10px; font-size: 14px; }
-  .video-intro .postcode-form { width: calc(100% - var(--line-x) + var(--btn-w) / 2); margin-top: 14px; }
+  /* Title block across the screen, the search box filling the row. */
+  .video-intro { max-width: none; right: var(--edge); }
+  .video-title { font-size: 30px; }
+  .video-text { margin-top: 10px; font-size: 14px; }
+  .video-intro .postcode-form { margin-top: 14px; }
   .video-intro .postcode-input { max-width: none; }
-  .video-intro .postcode-btn { width: var(--btn-w); padding: 0; }
 }
