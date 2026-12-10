@@ -123,6 +123,14 @@ export const CONFIG = {
   centreXPhone: 0.41,           // …on phones (leaves room for the labels on the right)
   centreY: 0.56,                // …and down it (share of its height): the middle of the stack once apart
   nav: { duration: 1.6 },       // back and forward buttons: seconds to glide to the next layer
+  // Snap: when the scrolling stops partway through a layer's rise, the page
+  // glides on to where it has finished rising, or back if it had barely
+  // started.
+  snap: {
+    wait: 0.3,                  // seconds of no scrolling before it snaps
+    threshold: 0.35,            // past this share of the rise it goes on; before it, back (0–1)
+    duration: 1.2,              // seconds for a whole rise (less for a shorter way)
+  },
   topSpacePhone: 56,            // on phones the stack fills the space under the top bar (px)…
   headlineSpacePhone: 20,       // …down to this far above the headlines (px), centred in it
   rightSpace: 80,               // keep the labels this far from the right edge (px; the progress meter is there)…

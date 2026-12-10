@@ -147,6 +147,34 @@ export function createMapLayersScene({ root, scroll }) {
     scroll.scrollTo(scroll.at('map-layers', to), CONFIG.nav.duration, 'layers');
   }));
 
+  // Snap: when the scrolling stops partway through a layer's rise, glide on
+  // to where it has finished rising (or, if it has barely started, back to
+  // where the layer below finished), so a layer is never left half way.
+  // Not while a finger is on the screen, or while the page is gliding.
+  const SN = CONFIG.snap;
+  let snapTimer = 0, touching = false;
+  const realAt = () => {
+    const a = scroll.at('map-layers', 0), b = scroll.at('map-layers', 1);
+    return (window.scrollY - a) / (b - a);
+  };
+  const snap = () => {
+    if (touching || scroll.autoTag) return;
+    const p = realAt();
+    layers.forEach((l, i) => {
+      if (i === 0) return;
+      const [[, a], [, b]] = TIMELINE.lift[l.id];
+      if (p <= a || p >= b) return;
+      const to = (p - a) / (b - a) >= SN.threshold ? stops[i] : stops[i - 1];
+      const duration = SN.duration * Math.min(1, Math.abs(to - p) / (b - a) + 0.3);
+      scroll.scrollTo(scroll.at('map-layers', to), duration, 'snap');
+    });
+  };
+  const armSnap = () => { clearTimeout(snapTimer); snapTimer = setTimeout(snap, SN.wait * 1000); };
+  addEventListener('scroll', () => { if (!scroll.autoTag) armSnap(); }, { passive: true });
+  addEventListener('touchstart', () => { touching = true; clearTimeout(snapTimer); }, { passive: true });
+  addEventListener('touchend', () => { touching = false; armSnap(); }, { passive: true });
+  addEventListener('touchcancel', () => { touching = false; armSnap(); }, { passive: true });
+
   // The card: one row for the MP, a small heading, then up to
   // CONFIG.people.councillors.max rows for councillors (how many show
   // depends on the dot: see showCard).
