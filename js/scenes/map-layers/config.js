@@ -138,9 +138,10 @@ export const CONFIG = {
   rightSpacePhone: 26,          // …on phones
 
   // Decision makers layer: a dot matrix in the shape of the UK, one dot per
-  // MP, with faint lines down to the layer below. Hovering a dot (tapping on
-  // tablets) shows a card; not on phones.
+  // MP, with faint lines down to the layer below. With `cards` on, hovering a
+  // dot (tapping on tablets) shows a card; never on phones.
   people: {
+    cards: false,               // hover cards on the dots (off for now; true brings them back)
     count: 650,                 // how many dots (one per MP)
     dotSize: 0.22,              // dot radius, as a share of the space between dots
     dotFlat: 0.4,               // how flat the dots look on the tilted layer (0 = round, 1 = as flat as the layer)

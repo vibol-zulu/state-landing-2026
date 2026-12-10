@@ -5,7 +5,7 @@
 //   ground      the satellite picture of the UK (the same one as section 2)
 //   boundaries  how the UK is governed: nation borders + 650 constituencies
 //   people      a dot matrix in the shape of the UK, one dot per MP, with
-//               faint lines down to the layer below; hover a dot for its card (not on phones)
+//               faint lines down to the layer below; hover a dot for its card (not on phones; off for now: CONFIG.people.cards)
 //   voices      Citizen Voices: the dots slide left and fade out, a big
 //               square fades in over the headline; pink squares bubble up
 //               from the layer 2 map
@@ -103,7 +103,7 @@ export function createMapLayersScene({ root, scroll }) {
   // shows it, and a tap anywhere else hides it. Not on phones.
   // The nearest dot within a few px of the pointer, or -1.
   const dotAt = (e) => {
-    if (!dotXY || phone.matches) return -1;   // (no cards on phones)
+    if (!dotXY || phone.matches || !CONFIG.people.cards) return -1;   // (no cards on phones, or when turned off)
     const b = canvas.getBoundingClientRect();
     const px = e.clientX - b.left, py = e.clientY - b.top;
     let best = -1, bestD = 8;
