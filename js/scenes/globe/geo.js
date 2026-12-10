@@ -9,29 +9,34 @@
 // Uses the global d3 + topojson scripts loaded in index.html.
 // ---------------------------------------------------------------------------
 
-import { CONFIG, DATA, HOTSPOTS, UK_ID } from './config.js';
+import { CONFIG, DATA, HOTSPOTS, COUNTRIES } from './config.js';
 
-/** Load everything the globe needs. */
+/** Load everything the globe needs. `countries[id]` has each of COUNTRIES'
+ *  outlines: `low` (the world map's) and `high` (detailed, once zoomed in). */
 export async function loadGeo() {
-  const [world, ukDetailed] = await Promise.all([
+  const ids = Object.keys(COUNTRIES);
+  const [world, ...detailed] = await Promise.all([
     fetch(DATA.world).then((r) => r.json()),
-    // Optional: if the detailed file can't load (e.g. page opened from Finder
+    // Optional: if a detailed file can't load (e.g. page opened from Finder
     // via file://), fall back to the standard outline so the globe still draws.
-    fetch(DATA.ukDetailed).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ...ids.map((id) => fetch(COUNTRIES[id].detailed).then((r) => (r.ok ? r.json() : null)).catch(() => null)),
   ]);
-  if (!ukDetailed) {
-    console.warn('Detailed UK outline not loaded; using standard outline. Serve the folder over http to enable it.');
+  if (detailed.some((d) => !d)) {
+    console.warn('Detailed outline not loaded; using standard outline. Serve the folder over http to enable it.');
   }
 
-  const countries = world.objects.countries;
-  const feature = (id) => topojson.feature(world, countries.geometries.find((g) => g.id === id));
-  const ukLow = trimWest(feature(UK_ID));
+  const all = world.objects.countries;
+  const feature = (id) => topojson.feature(world, all.geometries.find((g) => g.id === id));
+  const countries = {};
+  ids.forEach((id, i) => {
+    const low = trim(feature(id), COUNTRIES[id]);
+    countries[id] = { low, high: detailed[i] ? trim(detailed[i], COUNTRIES[id]) : low };
+  });
 
   return {
-    ukLow,
-    ukHigh: ukDetailed ? trimWest(ukDetailed) : ukLow,
+    countries,
     hotspots: Object.keys(HOTSPOTS).map(feature),   // full detail, for hit testing + hover
-    lods: buildLods(world),
+    lods: buildLods(world, ids),
   };
 }
 
@@ -57,17 +62,19 @@ export function visibleParts(parts, type, minPx, projection, width, height) {
 
 // ---------------------------------------------------------------------------
 
-function buildLods(world) {
-  const notUK = (a, b) => a.id !== UK_ID && b.id !== UK_ID;
+// `hotspots` and `others` come once per country in `ids` (keyed by id),
+// leaving that country out: the one being headed for is drawn on its own.
+function buildLods(world, ids) {
+  const per = (fn) => Object.fromEntries(ids.map((id) => [id, fn(id)]));
   const make = (t) => ({
     land: toParts(topojson.feature(t, t.objects.land)),
-    hotspots: toParts(topojson.feature(t, {
+    hotspots: per((id) => toParts(topojson.feature(t, {
       type: 'GeometryCollection',
       // The UK's tint is drawn separately so it can use the detailed outline.
-      geometries: t.objects.countries.geometries.filter((g) => g.id in HOTSPOTS && g.id !== UK_ID),
-    })),
+      geometries: t.objects.countries.geometries.filter((g) => g.id in HOTSPOTS && g.id !== id),
+    }))),
     // All borders and coastlines except the UK's (the UK is drawn on its own).
-    others: toParts(topojson.mesh(t, t.objects.countries, notUK)),
+    others: per((id) => toParts(topojson.mesh(t, t.objects.countries, (a, b) => a.id !== id && b.id !== id))),
   });
 
   const topo = topojson.presimplify(world, topojson.sphericalTriangleArea);
@@ -79,12 +86,13 @@ function buildLods(world) {
   return lods;
 }
 
-// The UK without the specks far out to the west (DATA.ukWestEdge), which
-// just look like mistakes on the map.
-function trimWest(f) {
+// The UK without the specks far out to the west (`westEdge`), which just
+// look like mistakes on the map; with a `box`, only the land inside it.
+function trim(f, { westEdge, box }) {
   const g = f.geometry;
   if (g?.type !== 'MultiPolygon') return f;
-  const coordinates = g.coordinates.filter((poly) => poly[0].some(([x]) => x > DATA.ukWestEdge));
+  const [w, s, e, n] = box || [westEdge, -90, 180, 90];
+  const coordinates = g.coordinates.filter((poly) => poly[0].some(([x, y]) => x > w && x < e && y > s && y < n));
   return { ...f, geometry: { ...g, coordinates } };
 }
 

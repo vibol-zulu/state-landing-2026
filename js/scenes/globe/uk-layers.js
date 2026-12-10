@@ -31,10 +31,25 @@ export const STACK = ['ground', 'boundaries', 'legal', 'people', 'voices'];
 const layerOf = (id) => LAYERS.layers.find((l) => l.id === id);
 const col = (v) => (v.startsWith('--') ? cssVar(v) : v);
 
-// `dotMax`: the dots grow with the map, up to this radius (px).
-export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsShiftPhone = 0.03 }) {
+// `dotMax`: the dots grow with the map, up to this radius (px). `count`: how
+// many dots (default: section 5's). `build`: if given, the dots build up over
+// time instead of all being there (see COUNTRIES in config.js).
+export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsShiftPhone = 0.03, count = LAYERS.people.count, build = null }) {
   const proj = d3.geoOrthographic().rotate(rotate).scale(1).translate([0, 0]);
-  const { dots, spacing } = makeDots(shape, proj, LAYERS.people.count);
+  const { dots, spacing } = makeDots(shape, proj, count);
+  // Still being mapped: the dots come in one by one, spreading out from a
+  // few cities. Each dot's `order` says when it comes in (0 first);
+  // `buildStart` is when the layer settled in place (it starts again after
+  // the layer has gone).
+  const B = build;
+  let buildStart = null;
+  if (B) {
+    const seeds = B.seeds.map((p) => proj(p));
+    const score = dots.map((d, j) => Math.min(...seeds.map(([sx, sy]) => Math.hypot(d.x - sx, d.y - sy)))
+      * (1 - B.noise + 2 * B.noise * rand(j, 7.3)));
+    const byScore = dots.map((_, j) => j).sort((p, q) => score[p] - score[q]);
+    byScore.forEach((j, k) => { dots[j].order = k; });
+  }
   const solo = document.createElement('canvas');   // the legal slab is drawn here first, then laid down see-through
   const sctx = solo.getContext('2d');
 
@@ -156,9 +171,20 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
       const [tx, ty] = projection.translate();
       const r = Math.min(dotMax, Q.dotSize * spacing * s);   // dot radius before leaning back (px)
       const up = st.heights[i3], drop = up - st.heights[i3 - 1];
+      // How many dots are in so far (see `build` above).
+      let shown = Infinity;
+      // It starts once the layer has settled in place, from no dots at all:
+      // slowly at first (one, then a few), then faster, easing off at the end.
+      if (B) {
+        if (buildStart === null && st.lifts[i3] >= B.settled) buildStart = now;
+        const t = buildStart === null ? 0 : clamp01((now - buildStart) / (B.time * 1000));
+        shown = B.cap * dots.length * easeInOut(t);
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const pts = [];
+      const pts = [], fading = [];   // dots fully in; dots still coming in
       for (const d of dots) {
+        const w = B ? clamp01((shown - d.order) / B.fade) : 1;
+        if (w <= 0) continue;
         const x = tx + d.x * s, y = ty + d.y * s;
         const [cx0, cy0] = tilt.point(x, y);
         const cx = cx0 + slide, cy = cy0 - up;
@@ -166,7 +192,7 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
         // Leaning back squashes the dots; they keep some of their roundness.
         const rx = Math.abs(tilt.point(x + r, y)[0] - cx0);
         const ry = lerp(rx, Math.abs(cy0 - tilt.point(x, y - r)[1]), Q.dotFlat);
-        pts.push([cx, cy, rx, ry]);
+        (w < 1 ? fading : pts).push([cx, cy, rx, ry, w]);
       }
       if (drop > 1) {
         ctx.strokeStyle = col(P.line);
@@ -177,6 +203,10 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
           ctx.beginPath();
           for (const [x, y] of pts) { ctx.moveTo(x, y + y0); ctx.lineTo(x, y + y1); }
           ctx.stroke();
+          for (const [x, y, , , w] of fading) {
+            ctx.globalAlpha = a * w * Q.lineAlpha * (1 - k / Q.lineSteps);
+            ctx.beginPath(); ctx.moveTo(x, y + y0); ctx.lineTo(x, y + y1); ctx.stroke();
+          }
         }
       }
       ctx.globalAlpha = a;
@@ -187,6 +217,12 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
         ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
       }
       ctx.fill();
+      for (const [x, y, rx, ry, w] of fading) {
+        ctx.globalAlpha = a * w;
+        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (st.alpha[i3] <= 0.001) {
+      buildStart = null;   // the layer has gone: build again next time it comes in
     }
 
     // Citizen Voices: small pink squares rise from random spots on the

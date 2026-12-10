@@ -4,6 +4,8 @@
 // Section 1 (globe): a slowly spinning line-drawn globe you can drag, with
 //   hover states on a few countries. Clicking the UK jumps to the end of section 2.
 //   As section 1 ends, the globe turns to face the UK.
+//   Clicking France does the same, but section 2 is then France (COUNTRIES in
+//   config.js); the code calls whichever country is in use "the UK".
 // Section 2 (ukmap): it zooms in, everything else fades out, the UK turns into
 //   a satellite picture with its political boundaries, a headline fades in,
 //   and the map zooms in closer.
@@ -12,7 +14,7 @@
 // Timings live in config.js (TIMELINE).
 // ---------------------------------------------------------------------------
 
-import { CONFIG, TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID, DATA } from './config.js';
+import { TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID, COUNTRIES, countryConfig } from './config.js';
 import { loadGeo, pickLod, visibleParts } from './geo.js';
 import { createUkCard } from './uk-card.js';
 import { createUkTexture } from './uk-texture.js';
@@ -25,6 +27,10 @@ import {
 } from '../../core/utils.js';
 
 export function createGlobeScene({ root, scroll, toast }) {
+  // The settings in use: CONFIG with the changes for the country being headed
+  // for (the UK unless another was clicked; see useCountry).
+  let CONFIG = countryConfig(UK_ID);
+  let countryId = UK_ID;
   const canvas = root.querySelector('.globe-canvas');
   const introEl = root.querySelector('.intro');   // headline + how-to text
   const introTextEl = introEl.querySelector('.intro-text');
@@ -32,7 +38,10 @@ export function createGlobeScene({ root, scroll, toast }) {
   const hintEl = root.querySelector('.scroll-hint');          // section 1
   const ukHintEl = root.querySelector('.uk-hint');            // section 2
   const labelEl = root.querySelector('.map-label');    // hover country name
-  const ukmapTitleEl = root.querySelector('.ukmap-intro');   // section 2 headline
+  const ukmapTitleEl = root.querySelector('.ukmap-intro');   // section 2 headline…
+  const ukmapHeadEl = ukmapTitleEl.querySelector('.headline');
+  const ukmapSubEl = ukmapTitleEl.querySelector('.intro-text');   // …and its subtext (only some countries have one)
+  const ukHeadline = ukmapHeadEl.textContent;                     // (the UK's)
   // The names of section 5's layers, beside each one as it rises (the names
   // come from section 5's settings)
   const labelEls = [...root.querySelectorAll('.ukmap-label')];
@@ -82,6 +91,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   let ukLayers = null;                    // section 5's layers, rising out of the map
   let stack = null;                       // …how far they have risen this frame (ukLayers.state)
   let ukJumped = false;                   // the UK was clicked: show the section 2 "scroll down" hint on arrival
+  let zoomIn = 0;                         // fly-in progress (0–1), for fading the other countries' tint
+  const built = {};                       // each country's map, layers, picture and lines, once set up
   let labelHidden = false;                // hide the label after a click until the hovered country changes
   let debug = '';
 
@@ -91,25 +102,43 @@ export function createGlobeScene({ root, scroll, toast }) {
 
   async function init() {
     geo = await loadGeo();
-    ukFrame = framing(geo.ukHigh);
-    target = centreOf(ukFrame);
     bindPointer();
-    ukLayers = createUkLayers({ shape: geo.ukHigh, rotate: [-target[0], -target[1]], dotMax: CONFIG.layers.dotMax,
-      dotsShift: CONFIG.layers.dotsShift, dotsShiftPhone: CONFIG.layers.dotsShiftPhone });
-    // Satellite picture and boundary lines for inside the UK, unless the connection is weak.
-    const c = navigator.connection;
-    const T = CONFIG.texture;
-    if (!c?.saveData && !T.skipOn.includes(c?.effectiveType)) {
-      ukTexture = createUkTexture({
-        src: T.src, bounds: T.bounds, brightness: T.brightness,
-        rotate: [-target[0], -target[1]],            // facing the UK, as the globe is from section 2 on
-        shape: geo.ukHigh,
-        height: phone.matches ? T.heightPhone : T.height,
-      });
-      ukBounds = createUkBoundaries({
-        src: CONFIG.boundaries.src, rotate: [-target[0], -target[1]], spots: LAYERS.voices.spots, westEdge: DATA.ukWestEdge,
-      });
+    useCountry(UK_ID);
+  }
+
+  // Head for this country (one of COUNTRIES): its settings, outline, layers,
+  // satellite picture and boundary lines (set up the first time), and section
+  // 2's text. Only while the globe is still spinning (section 1).
+  function useCountry(id) {
+    countryId = id;
+    CONFIG = countryConfig(id);
+    const C = COUNTRIES[id];
+    const shape = geo.countries[id].high;
+    if (!built[id]) {
+      const frame = framing(shape);
+      const t = centreOf(frame);
+      const rotate = [-t[0], -t[1]];   // facing the UK, as the globe is from section 2 on
+      const b = built[id] = { frame, target: t, texture: null, bounds: null };
+      b.layers = createUkLayers({ shape, rotate, dotMax: CONFIG.layers.dotMax,
+        dotsShift: CONFIG.layers.dotsShift, dotsShiftPhone: CONFIG.layers.dotsShiftPhone,
+        count: C.people?.count, build: C.people?.build });
+      // Satellite picture and boundary lines for inside the UK, unless the connection is weak.
+      const c = navigator.connection;
+      const T = CONFIG.texture;
+      if (!c?.saveData && !T.skipOn.includes(c?.effectiveType)) {
+        b.texture = createUkTexture({
+          src: T.src, bounds: T.bounds, brightness: T.brightness, rotate, shape,
+          height: phone.matches ? T.heightPhone : T.height,
+        });
+        b.bounds = createUkBoundaries({ src: CONFIG.boundaries.src, rotate, spots: LAYERS.voices.spots, westEdge: C.westEdge });
+      }
     }
+    ({ frame: ukFrame, target, layers: ukLayers, texture: ukTexture, bounds: ukBounds } = built[id]);
+    labelEls[0].textContent = C.groundLabel ?? LAYERS.layers.find((l) => l.id === STACK[0])?.label ?? '';
+    ukmapHeadEl.textContent = C.headline ?? ukHeadline;
+    ukmapSubEl.textContent = C.subtext ?? '';
+    ukmapSubEl.hidden = !C.subtext;
+    if (width) frameUk();
   }
 
   function resize() {
@@ -143,6 +172,7 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Timeline (0–1 each)
     const r = easeInOut(scroll.between(...TIMELINE.rotate));
     const z = easeInOut(scroll.between(...TIMELINE.zoom));
+    zoomIn = z;
     const f = easeInOut(scroll.between(...TIMELINE.fade));
     const fill = easeInOut(scroll.between(...TIMELINE.ukFill));
 
@@ -293,7 +323,8 @@ export function createGlobeScene({ root, scroll, toast }) {
     const reach = tilt.on ? Math.min(height * 4, 2 * (height - tilt.canvasY(0))) : height;
     const visible = (parts, type, minPx) => visibleParts(parts, type, minPx, projection, width, reach);
     // Switch to the detailed UK outline once zoomed in far enough to see it.
-    const ukShape = projection.scale() > CONFIG.ukHighResScale ? geo.ukHigh : geo.ukLow;
+    const shapes = geo.countries[countryId];
+    const ukShape = projection.scale() > CONFIG.ukHighResScale ? shapes.high : shapes.low;
 
     if (lod) {
       ctx.lineWidth = CONFIG.lineWidth;
@@ -309,9 +340,11 @@ export function createGlobeScene({ root, scroll, toast }) {
 
       // Default tint on the countries that have hover states. Fades out with the globe.
       // Phones have no hover states, so only the UK (where the globe is heading) is tinted.
-      ctx.globalAlpha = globeAlpha;
+      // (France: the other countries' tint, the UK's included, fades out as the fly-in starts.)
+      ctx.globalAlpha = globeAlpha * (CONFIG.othersFade ? 1 - Math.min(1, zoomIn / CONFIG.othersFade) : 1);
       ctx.fillStyle = cssVar(CONFIG.colours.hotspot);
-      if (!phone.matches) { ctx.beginPath(); path(visible(lod.hotspots, 'MultiPolygon', 0.5)); ctx.fill(); }
+      if (!phone.matches) { ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.fill(); }
+      ctx.globalAlpha = globeAlpha;
       ctx.beginPath(); path(ukShape); ctx.fill();
     }
 
@@ -326,7 +359,7 @@ export function createGlobeScene({ root, scroll, toast }) {
       // Borders + coastlines, then the globe edge
       ctx.lineWidth = CONFIG.lineWidth;
       ctx.globalAlpha = globeAlpha;
-      ctx.beginPath(); path(visible(lod.others, 'MultiLineString', 0.25)); ctx.stroke();
+      ctx.beginPath(); path(visible(lod.others[countryId], 'MultiLineString', 0.25)); ctx.stroke();
       ctx.beginPath(); path(sphere); ctx.stroke();
     }
 
@@ -368,7 +401,7 @@ export function createGlobeScene({ root, scroll, toast }) {
     }
 
     // UK outline (it turns a softer grey as the next layer rises out of the map)
-    if (hovered?.id !== UK_ID) {
+    if (hovered?.id !== countryId) {
       ctx.globalAlpha = a0;
       ctx.strokeStyle = mix(line, faded, soft0);
       ctx.lineWidth = lerp(CONFIG.lineWidth, CONFIG.ukLineWidth, fade);
@@ -473,13 +506,24 @@ export function createGlobeScene({ root, scroll, toast }) {
     // The UK's south-east tip (Kent), facing it straight on (lon, lat): the
     // map's name is level with it, the other names above. Picked once, so it
     // doesn't jump from one stretch of coast to another as the map leans back.
+    // (France: the mainland's lowest point instead, not Corsica's.)
+    const low = CONFIG.layers.labelAnchorLowest;
     let best = -Infinity;
-    for (const pt of geoPoints(geo.ukLow)) {
+    for (const pt of geoPoints(low ? mainland(geo.countries[countryId].low) : geo.countries[countryId].low)) {
       const p = projection(pt);
-      if (p && p[0] + p[1] > best) { best = p[0] + p[1]; ukEdge = pt; }   // (furthest right and down)
+      const score = p && (low ? p[1] : p[0] + p[1]);   // (furthest right and down; or lowest)
+      if (p && score > best) { best = score; ukEdge = pt; }
     }
-    endScale = Math.min((width * CONFIG.ukFit) / (x1 - x0), (height * CONFIG.ukFit) / ukUnitH);
+    endScale = Math.min((width * (CONFIG.ukFitW ?? CONFIG.ukFit)) / (x1 - x0), (height * CONFIG.ukFit) / ukUnitH);
     landScale = endScale * CONFIG.ukArrive;
+  }
+
+  // A country's biggest piece of land.
+  function mainland(shape) {
+    const g = shape.geometry || shape;
+    if (g.type !== 'MultiPolygon') return shape;
+    const area = (c) => d3.geoArea({ type: 'Polygon', coordinates: c });
+    return { type: 'Polygon', coordinates: g.coordinates.reduce((a, c) => (area(c) > area(a) ? c : a)) };
   }
 
   // Point to aim at so a shape's outline lands dead centre on screen.
@@ -537,6 +581,7 @@ export function createGlobeScene({ root, scroll, toast }) {
     if (!hit) return;
     if (HOTSPOTS[hit.id].action === 'jump') {
       toast.hide();
+      if (hit.id in COUNTRIES && hit.id !== countryId) useCountry(hit.id);
       ukJumped = true;
       // Ease-out so the glide moves the moment the UK is clicked.
       scroll.scrollTo(scroll.at(...TIMELINE.landed), CONFIG.jumpDuration, 'uk', (t) => easeOut(t, CONFIG.jumpEase));

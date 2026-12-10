@@ -123,7 +123,7 @@ export const CONFIG = {
   layers: {
     raise: 0.18,                      // desktop: the UK lands this much higher than it would (share of the
                                       // screen height), where the stack builds, off the bottom of the screen…
-    left: 0.06,                       // …and this much to the left (share of the screen width)
+    left: 0.01,                       // …and this much to the left (share of the screen width)
     dotsShift: 0.05,                  // Citizen Voices: how far the decision makers' dots slide right as they
     dotsShiftPhone: 0.03,             //   fade (share of the screen width; phones)…
     bigDot: 12,                       // …and the size of the red dot that comes in by their name (px)…
@@ -175,9 +175,11 @@ export const CONFIG = {
 };
 
 // Countries that react to hover / click (ISO numeric ids used by world-atlas).
-export const UK_ID = '826';
+// 'jump' countries scroll to their own map (TIMELINE.landed): see COUNTRIES below.
+export const UK_ID = '826';   // the country sections 1 and 2 head for unless another is clicked
 export const HOTSPOTS = {
   '826': { name: 'United Kingdom', action: 'jump' },  // scrolls to the UK map (TIMELINE.landed)
+  '250': { name: 'France',         action: 'jump' },  // scrolls to the France map instead
   '840': { name: 'United States',  action: 'soon' },  // shows "Coming soon"
   '124': { name: 'Canada',         action: 'soon' },
   '036': { name: 'Australia',      action: 'soon' },
@@ -188,3 +190,70 @@ export const DATA = {
   ukDetailed: 'data/uk-10m.json',   // Natural Earth 1:10m UK outline, used once zoomed in…
   ukWestEdge: -8.3,                 // …without islands wholly west of this longitude (St Kilda's specks, Rockall)
 };
+
+// The countries section 2 can land on. The UK uses the settings above as they
+// are; a click on another 'jump' country lands there instead, with these
+// changes to them (the code calls whichever is in use "the UK"). It stays
+// that country until another is clicked or the page reloads.
+//   detailed / westEdge / box: its detailed outline, without land wholly west
+//     of westEdge or outside box [west, south, east, north] (degrees)
+//   config: changes to CONFIG (one level deep: `layers: { left }` changes only `left`)
+//   groundLabel: the map layer's name; people: changes to section 5's `people`
+//     settings, for the dots (map-layers/config.js)
+//   headline / subtext: section 2's text (no subtext = none shown)
+export const COUNTRIES = {
+  '826': {
+    detailed: DATA.ukDetailed,
+    westEdge: DATA.ukWestEdge,
+    config: {},
+  },
+  // France: "still mapping", so its decision makers' dots build up over time.
+  // Outline: Natural Earth 1:10m. Satellite picture: NASA Blue Marble with
+  // shaded relief (GIBS). Constituencies: data.gouv.fr (Licence Ouverte 2.0).
+  '250': {
+    detailed: 'data/fr-10m.json',     // mainland France and Corsica
+    westEdge: -6,
+    box: [-6, 41, 10, 52],            // (leaves out the overseas departments)
+    config: {
+      target: [2.4, 46.6],
+      ukFitW: 0.8,                    // at most this share of the screen wide at the very end (France is wide, the UK tall)
+      othersFade: 0.25,               // the other countries' pink is gone this far into the fly-in (share of it)
+      ukHeadlineGap: 0.02,
+      texture: { src: 'media/fr/satellite.jpg', bounds: [-6, 41, 10, 51.6] },
+      boundaries: { src: 'data/fr-constituencies.json' },   // 539 mainland circonscriptions, grouped by region
+      layers: {
+        raise: 0.11,
+        left: 0.03,
+        labelAnchorLowest: true,      // the names line up with the mainland's lowest point (the Pyrenees coast)
+        labelLift: -20,               // (below 0 = lower)
+        labelLiftPhone: -6,
+      },
+    },
+    groundLabel: 'Geography (France)',
+    people: {
+      count: 577,                     // one dot per deputy
+      // Still being mapped: once the layer has settled, the dots appear one by
+      // one, spreading out from these cities, until `cap` of them are in.
+      build: {
+        cap: 1,                       // share of the dots that come in (1 = all of France)
+        time: 5,                      // seconds to get there (slow at first, then faster, easing off at the end)
+        settled: 0.98,                // starts once the layer has risen this far (0–1)
+        fade: 6,                      // each dot fades in while this many more come in
+        noise: 0.35,                  // how ragged the spread is (0 = neat circles)
+        // Paris, Lyon, Marseille, Lille, Toulouse, Bordeaux, Nantes, Strasbourg [lon, lat]
+        seeds: [[2.35, 48.86], [4.84, 45.76], [5.37, 43.3], [3.06, 50.63], [1.44, 43.6], [-0.58, 44.84], [-1.55, 47.22], [7.75, 48.58]],
+      },
+    },
+    headline: 'We’re still mapping France’s political landscape; help us make it great.',
+    subtext: 'Know how things work locally? Help us build the map so French citizens can join the conversation.',
+  },
+};
+
+// CONFIG with one country's changes (see COUNTRIES).
+export function countryConfig(id) {
+  const out = { ...CONFIG };
+  for (const [k, v] of Object.entries(COUNTRIES[id]?.config ?? {})) {
+    out[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...CONFIG[k], ...v } : v;
+  }
+  return out;
+}

@@ -191,10 +191,11 @@
   position: absolute;
   top: var(--headline-top);
   left: var(--edge);
-  max-width: min(460px, 38vw);
+  max-width: min(600px, 46vw);   /* wider than section 1's (min(460px, 38vw)) */
   pointer-events: none;
   opacity: 0;
 }
+.ukmap-intro .intro-text { max-width: 52ch; }   /* (France) its subtext: wider than section 1's (34ch) */
 /* The names of the map layers, beside each as it rises out of the map, in
    section 5's label style (.layers-label in css/sections/map-layers.css).
    Placed and faded from JS. */
@@ -203,7 +204,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  font: 500 13px/1.2 var(--font);
+  font: 500 11px/1.2 var(--font);
   color: var(--ink);
   white-space: pre;           /* (one line, unless the label has a line break) */
   opacity: 0;
