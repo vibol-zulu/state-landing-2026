@@ -161,7 +161,7 @@
 .intro-text {
   max-width: 34ch;
   margin: 16px 0 0;
-  font: 400 12px/1.5 var(--font-sans);
+  font: 400 14px/1.5 var(--font-sans);
   color: var(--ink);         /* same dark colour as the headline */
   text-wrap: balance;        /* two even lines, no short last line */
 }

@@ -38,7 +38,7 @@
 .video-text {
   max-width: 40ch;
   margin: 14px 0 0;
-  font: 400 16px/1.5 var(--font-sans);
+  font: 400 18px/1.5 var(--font-sans);
   text-wrap: pretty;
 }
 
@@ -92,7 +92,7 @@
   /* Title block across the screen, the search box filling the row. */
   .video-intro { max-width: none; right: var(--edge); }
   .video-title { font-size: 30px; }
-  .video-text { margin-top: 10px; font-size: 14px; }
+  .video-text { margin-top: 10px; font-size: 15px; }
   .video-intro .postcode-form { margin-top: 14px; }
   .video-intro .postcode-input { max-width: none; }
 }
