@@ -247,7 +247,10 @@ export function createMapLayersScene({ root, scroll }) {
   function load(topo) {
     const obj = topo.objects.pcon;
     const nation = (g) => g.id[0];
-    const outline = topojson.merge(topo, obj.geometries);
+    // (islands wholly west of `westEdge` are left off: St Kilda's specks)
+    const trim = (shape) => ({ ...shape, coordinates: shape.coordinates
+      .filter((poly) => poly[0].some(([x]) => x > CONFIG.westEdge)) });
+    const outline = trim(topojson.merge(topo, obj.geometries));
     const [[w, s], [e, n]] = d3.geoBounds(outline);
     const rotate = [-(w + e) / 2, -(s + n) / 2];
     const proj = d3.geoOrthographic().rotate(rotate).scale(1).translate([0, 0]);
@@ -264,7 +267,7 @@ export function createMapLayersScene({ root, scroll }) {
     };
     const nations = {};
     for (const code of ['E', 'S', 'W', 'N']) {
-      nations[code] = toLines(topojson.merge(topo, obj.geometries.filter((g) => nation(g) === code)));
+      nations[code] = toLines(trim(topojson.merge(topo, obj.geometries.filter((g) => nation(g) === code))));
     }
     const seats = topojson.feature(topo, obj).features;
     geo = {

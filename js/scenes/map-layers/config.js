@@ -24,6 +24,7 @@ export const TIMELINE = {
 
 export const CONFIG = {
   src: 'data/uk-constituencies.json',   // ONS constituencies, July 2024 (also used in section 2)
+  westEdge: -8.3,               // islands wholly west of this longitude are left off (St Kilda's specks)
 
   // The layers, bottom to top. `label` is the text beside each layer (empty: none; \n: a line break);
   // `title` and `text` are the headline and subtext bottom left while that layer is the newest one;
