@@ -302,6 +302,34 @@ export function createMapLayersScene({ root, scroll }) {
     geo.people = makeDots(geo.outline);
     // Orkney and Shetland: everything north of this line (map units) is faded.
     geo.northY = proj([-3, CONFIG.islands.north])[1];
+    geo.seatSpots = seatSpots(seats, proj, toLines);
+  }
+
+  // Citizen Voices: a few random spots in each seat (constituency), and its
+  // size (units). Each seat has about as many people as any other, so a seat
+  // picked at random follows where people live: small city seats are close
+  // together, so their squares are too.
+  function seatSpots(seats, proj, toLines) {
+    const path = d3.geoPath(proj), K = 1000;   // (tested at this scale: map units are tiny)
+    const test = document.createElement('canvas').getContext('2d');
+    return seats.map((f, s) => {
+      const [[x0, y0], [x1, y1]] = path.bounds(f);
+      const shape = new Path2D();
+      for (const l of toLines(f)) {
+        shape.moveTo(l[0] * K, l[1] * K);
+        for (let j = 2; j < l.length; j += 2) shape.lineTo(l[j] * K, l[j + 1] * K);
+        shape.closePath();
+      }
+      const spots = [];
+      for (let k = 0; k < 80 && spots.length < CONFIG.voices.spots; k++) {
+        const x = x0 + (x1 - x0) * rand(s, k + 0.1), y = y0 + (y1 - y0) * rand(s, k + 0.6);
+        if (!test.isPointInPath(shape, x * K, y * K)) continue;
+        if (proj.invert([x, y])[0] <= CONFIG.westEdge) continue;   // (not on islands left off)
+        spots.push({ x, y });
+      }
+      if (!spots.length) { const [x, y] = path.centroid(f); spots.push({ x, y }); }
+      return { spots, size: Math.sqrt(path.area(f)) };
+    });
   }
 
   // The decision makers layer: a grid of dots in the shape of the UK, one
@@ -816,7 +844,7 @@ export function createMapLayersScene({ root, scroll }) {
       }
 
       // Citizen Voices: small pink squares rise from random spots on the
-      // layer 2 map, fading in and out as they go. Each one loops on its own
+      // layer 2 map, more where more people live, fading in and out as they go. Each one loops on its own
       // timer; where it starts changes every loop.
       // (They fade away as Bridge Ranking comes in.)
       if (id === 'voices' && bridgeUp < 1) {
@@ -833,8 +861,15 @@ export function createMapLayersScene({ root, scroll }) {
           const from = q < count ? D.dots : isles;
           const tt = t / (V.periodMin + (V.periodMax - V.periodMin) * rand(q, 0.5)) + rand(q, 1.5);
           const loop = Math.floor(tt), u = tt - loop;
-          const d = from[Math.floor(rand(q, loop) * from.length)];
-          const jx = (rand(q, loop + 0.25) - 0.5) * D.spacing, jy = (rand(q, loop + 0.75) - 0.5) * D.spacing;
+          // Most start in a random seat (so more where more people live), the
+          // rest anywhere on the land.
+          let d, spread = D.spacing;
+          if (q < count && rand(q, loop + 0.4) < V.population) {
+            const seat = geo.seatSpots[Math.floor(rand(q, loop) * geo.seatSpots.length)];
+            d = seat.spots[Math.floor(rand(q, loop + 0.15) * seat.spots.length)];
+            spread = Math.min(D.spacing, seat.size) / 2;
+          } else d = from[Math.floor(rand(q, loop) * from.length)];
+          const jx = (rand(q, loop + 0.25) - 0.5) * spread, jy = (rand(q, loop + 0.75) - 0.5) * spread;
           const [x, y] = put(d.x + jx, d.y + jy, Math.max(0, bi));
           // Depth: bigger in the south (nearer), smaller in the north (further).
           const near = clamp01(((d.x + jx) * sn + (d.y + jy) * cs - box.y0) / (box.y1 - box.y0));
