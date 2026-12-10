@@ -273,7 +273,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     // stops on the landed frame, so the hint says there is more below. It goes
     // as soon as the page is scrolled away from that frame (or the glide is cut short).
     if (ukJumped && scroll.autoTag !== 'uk' &&
-        Math.abs(scroll.y - scroll.at(...TIMELINE.landed)) > CONFIG.hintLeave) ukJumped = false;
+        Math.abs(scroll.y - scroll.at(...landedAt())) > CONFIG.hintLeave) ukJumped = false;
     ukHintEl.classList.toggle('show', ukJumped && scroll.autoTag !== 'uk');
 
     if (!interactive) hovered = null;
@@ -576,6 +576,11 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     labelEl.style.setProperty('--y', `${pointer.y}px`);
   }
 
+  // Where a click on the country glides to (France stops earlier: see COUNTRIES).
+  function landedAt() {
+    return CONFIG.landed ?? TIMELINE.landed;
+  }
+
   function handleClick(e) {
     const hit = hitTest(...local(e));
     if (!hit) return;
@@ -585,7 +590,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
       if (hit.id in COUNTRIES && hit.id !== countryId) useCountry(hit.id);
       ukJumped = true;
       // Ease-out so the glide moves the moment the UK is clicked.
-      scroll.scrollTo(scroll.at(...TIMELINE.landed), CONFIG.jumpDuration, 'uk', (t) => easeOut(t, CONFIG.jumpEase));
+      scroll.scrollTo(scroll.at(...landedAt()), CONFIG.jumpDuration, 'uk', (t) => easeOut(t, CONFIG.jumpEase));
     } else {
       notice.show(e.clientX, e.clientY);   // "Not live yet. Sign up to help build State."
     }

@@ -219,6 +219,8 @@ export const COUNTRIES = {
       ukFitW: 0.8,                    // at most this share of the screen wide at the very end (France is wide, the UK tall)
       othersFade: 0.25,               // the other countries' pink is gone this far into the fly-in (share of it)
       ukHeadlineGap: 0.02,
+      landed: ['ukmap', 0.72],        // a click stops while the dots are up (before Citizen Voices
+                                      // replaces them), so they build in view; TIMELINE.landed otherwise
       texture: { src: 'media/fr/satellite.jpg', bounds: [-6, 41, 10, 51.6] },
       boundaries: { src: 'data/fr-constituencies.json' },   // 539 mainland circonscriptions, grouped by region
       layers: {
