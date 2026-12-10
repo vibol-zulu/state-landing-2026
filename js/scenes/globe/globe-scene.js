@@ -344,8 +344,8 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
       ctx.beginPath(); path(visible(lod.land, 'MultiPolygon', 0.5)); ctx.fill();
 
       // Default tint on the countries that have hover states. Fades out with the globe.
-      // (France: the other countries' tint, the UK's included, fades out as the fly-in starts.)
-      ctx.globalAlpha = globeAlpha * (CONFIG.othersFade ? 1 - Math.min(1, zoomIn / CONFIG.othersFade) : 1);
+      // The other countries' tint fades out as the fly-in starts (CONFIG.othersFade).
+      ctx.globalAlpha = globeAlpha * (1 - Math.min(1, zoomIn / CONFIG.othersFade));
       ctx.fillStyle = cssVar(CONFIG.colours.hotspot);
       ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.fill();
       ctx.globalAlpha = globeAlpha;

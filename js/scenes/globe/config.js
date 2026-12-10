@@ -71,6 +71,8 @@ export const CONFIG = {
   ukFit: 2.0,               // UK height/width as a share of the screen at the very end of the push in
                             // (over 1 = bigger than the screen; higher = stronger zoom)
   ukArrive: 0.45,           // UK size when the fly-in ends, as a share of that final size
+  othersFade: 0.25,         // the other countries' pink (e.g. France's, on the way to the UK) is gone
+                            // this far into the fly-in (share of it)
   ukCloser: 2.8,            // section 2 ends with a closer look: the map zooms in this many times more…
   ukCloseAt: 0.67,          // …growing from this point on the screen (share of its height from the top:
                             // 0.67 = the bottom third), which stays put
@@ -220,7 +222,6 @@ export const COUNTRIES = {
     config: {
       target: [2.4, 46.6],
       ukFitW: 0.8,                    // at most this share of the screen wide at the very end (France is wide, the UK tall)
-      othersFade: 0.25,               // the other countries' pink is gone this far into the fly-in (share of it)
       ukHeadlineGap: 0.02,
       landed: ['ukmap', 0.72],        // a click stops while the dots are up (before Citizen Voices
                                       // replaces them), so they build in view; TIMELINE.landed otherwise
