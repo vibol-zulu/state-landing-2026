@@ -513,21 +513,33 @@ export function createMapLayersScene({ root, scroll }) {
     // one by one while common ground stays pink and the counter counts up;
     // once it's counted, the common ground pixels fly one by one to the
     // decision makers' picture; then it starts again. As the layer rises, the
-    // Collective Intelligence blocks fade away; this loop only starts once the
-    // layer has risen all the way (scrolling back, it stops at once, so
-    // nothing is sent on the way down).
+    // Collective Intelligence blocks fade away, then the first round's blocks
+    // fade in, all pink and still. The loop only starts once the layer has
+    // risen all the way, going straight into the fading (scrolling back, it
+    // stops at once, so nothing is sent on the way down).
     // Per block: `grey` (how far each cell has faded, 0–1), `fly` (how far
     // each has flown to the picture, 0–1), `count` (how far the counter has
     // counted, 0–1) and `show` (how far it has faded in, 0–1).
     const B6 = CONFIG.bridge;
     // (the Collective Intelligence blocks, while Bridge Ranking rises: fading away)
     const leaving = clamp01(1 - bridgeUp / B6.leave);
-    if (bridgeUp < 1 || !blocks.length) heldAt = 0;
-    else {
+    const greyAt = B6.fill + B6.hold;
+    if (bridgeUp < 1 || !blocks.length) {
+      heldAt = 0;
+      // (while it rises, once the old blocks have gone: the first round's
+      // blocks, all pink and still, fade in and rise with it)
+      const coming = clamp01((bridgeUp - B6.leave) / B6.enter);
+      if (coming > 0) blocks.forEach((b, g) => Object.assign(b, {
+        ...layout(g, 1000 + g * 0.31), n: cellsPer, show: coming,
+        grey: new Float32Array(cellsPer), fly: new Float32Array(cellsPer), count: 0,
+      }));
+    } else {
       heldAt ||= now;
-      const greyAt = B6.fill + B6.hold, fade = B6.turn * B6.fade;
+      const fade = B6.turn * B6.fade;
       blocks.forEach((b, g) => {
-        const t = (now - heldAt) / 1000 / B6.period;
+        // (the first round starts as they arrive: no time all pink, as
+        // they've been all pink on the way up)
+        const t = (now - heldAt) / 1000 / B6.period + greyAt;
         const round = Math.floor(t), u = t - round;
         const { order, type } = layout(g, round + 1000 + g * 0.31);
         const grey = new Float32Array(cellsPer), fly = new Float32Array(cellsPer);
@@ -942,8 +954,8 @@ export function createMapLayersScene({ root, scroll }) {
     // block), counting up as the other pixels fade away.
     counters.forEach((el, g) => {
       const b = blocks[g];
-      // (only while the loop runs: fading in with the blocks the first time)
-      el.style.opacity = (b && b.grey ? clamp01((now - heldAt) / 1000 / B6.appear) : 0).toFixed(3);
+      // (only while the loop runs: fading in as it starts)
+      el.style.opacity = (b && heldAt ? clamp01((now - heldAt) / 1000 / B6.appear) : 0).toFixed(3);
       if (!b) return;
       let common = 0;
       for (let c = 0; c < cellsPer; c++) if (SHADES[b.type[c]] === 'common') common++;

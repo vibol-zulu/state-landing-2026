@@ -223,7 +223,8 @@ export const CONFIG = {
   },
 
   // Bridge Ranking layer: as it rises, the Collective Intelligence blocks
-  // fade away. Once it's at the top, new blocks sit level with its label and
+  // fade away, then its own blocks fade in, all pink and still, and rise with
+  // it. Once it's at the top they start at once (level with its label) and
   // loop more slowly: each round a block fades in all pink, then its minority
   // and majority pixels fade away one by one (common ground stays pink) while
   // a counter under it counts how much of the block is common ground. Once
@@ -241,7 +242,8 @@ export const CONFIG = {
     pause: 0.102,               // …holding, counted…
     deliver: 0.528,             // …the common ground pixels flying to the decision makers (the rest: empty)
     appear: 0.3,                // seconds each round's pink block takes to fade in
-    leave: 0.3,                 // as the layer rises, the Collective Intelligence blocks fade away over this much of it (0–1)
+    leave: 0.3,                 // as the layer rises, the Collective Intelligence blocks fade away over this much of it (0–1)…
+    enter: 0.25,                //   …then its own blocks (all pink, still) fade in over this much more, and rise with it
     fade: 0.3,                  // how long each pixel takes to fade away (share of `turn`)
     trip: 0.6,                  // how long each common ground pixel takes to get there (share of `deliver`)
     // Where the people are in the decision makers' picture (across it, 0–1),
