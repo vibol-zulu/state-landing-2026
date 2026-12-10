@@ -35,11 +35,16 @@ export const TIMELINE = {
   ukTexture:   [['ukmap', 0.03], ['ukmap', 0.32]], // the line drawing turns into a satellite picture of the UK,
                                                    // and the section 2 headline fades in with it (it stays
                                                    // until section 3 scrolls in)
-  ukNations:   [['ukmap', 0.31], ['ukmap', 0.38]], // then the borders between England, Scotland and Wales fade in…
-  ukSeats:     [['ukmap', 0.36], ['ukmap', 0.46]], // …then the 650 constituencies
-                                                   // ukmap 0.46 → 0.62: hold on the whole UK
-  ukClose:     [['ukmap', 0.62], ['ukmap', 0.90]], // then zoom in closer (CONFIG.ukCloser); it leans further as needed
-  landed:      ['ukmap', 0.91],                    // everything in place (clicking the UK jumps here)
+  lift: {                                          // then section 5's layers rise out of the map one by one,
+                                                   // as they do there, each with its name beside it (uk-layers.js)
+    boundaries: [['ukmap', 0.30], ['ukmap', 0.42]], // Political & Civic Boundaries
+    legal:      [['ukmap', 0.45], ['ukmap', 0.56]], // Legal & Knowledge
+    people:     [['ukmap', 0.59], ['ukmap', 0.70]], // Representatives & Decision Makers
+    voices:     [['ukmap', 0.74], ['ukmap', 0.88]], // Citizen Voices
+  },                                               // ukmap 0.88 → 1: hold on the whole stack
+  ukClose:     [['ukmap', 0.70], ['ukmap', 0.92]], // a closer look (CONFIG.ukCloser), only if the layers don't rise
+                                                   // (they always do now: kept in case they're taken out)
+  landed:      ['ukmap', 0.90],                    // everything in place (clicking the UK jumps here)
 };
 
 // Phones: a shorter scroll from the globe to the UK and a shorter hold. The
@@ -64,6 +69,9 @@ export const CONFIG = {
                             // and shrinks if needed to keep at least this much clear space from each (px)
   ukFit: 2.0,               // UK height/width as a share of the screen at the very end of the push in
                             // (over 1 = bigger than the screen; higher = stronger zoom)
+  ukLook: 1.6,              // section 2: it lands this many times closer, then eases back out as the first
+                            // layer rises (so the stack fits)…
+  ukLookPhone: 1,           // …on phones (it already fills the screen there)
   ukArrive: 0.36,           // UK size when the fly-in ends, as a share of that final size
   ukCloser: 2.8,            // section 2 ends with a closer look: the map zooms in this many times more…
   ukCloseAt: 0.67,          // …growing from this point on the screen (share of its height from the top:
@@ -102,18 +110,31 @@ export const CONFIG = {
     skipOn: ['slow-2g', '2g', '3g'],  // connection types that skip it (only Chrome/Android report these)
   },
 
-  // Political boundaries over the satellite picture, in section 2 (see
-  // uk-boundaries.js). Westminster constituencies, July 2024, from the ONS
-  // (Open Government Licence: credit in the README). Shown only with the
-  // satellite picture, so they are skipped on weak connections too.
+  // Political boundaries on the Political & Civic Boundaries layer, in
+  // section 2 (see uk-boundaries.js; their look comes from section 5's
+  // settings). Westminster constituencies, July 2024, from the ONS (Open
+  // Government Licence: credit in the README). Skipped on weak connections,
+  // like the satellite picture.
   boundaries: {
     src: 'data/uk-constituencies.json',
-    colour: '--paper',                // light lines, to show on the satellite picture
-    nationWidth: 1.5,                 // England / Scotland / Wales borders (px)…
-    nationAlpha: 0.9,                 // …and their strength (0–1)
-    seatWidth: 0.6,                   // constituency lines (px)…
-    seatAlpha: 0.4,                   // …and their strength (0–1)…
-    seatAlphaPhone: 0.22,             // …fainter on phones, where city seats crowd together
+  },
+
+  // Section 5's first layers, rising out of the map in section 2 (see
+  // uk-layers.js; timing: `lift` above). Their look, gaps and names come
+  // from section 5's settings.
+  layers: {
+    raise: 0.18,                      // desktop: as the layers rise the whole stack moves up this much (share of
+                                      // the screen height), off the bottom of the screen
+    dotsShift: 0.05,                  // Citizen Voices: how far the decision makers' dots slide right as they
+    dotsShiftPhone: 0.03,             //   fade (share of the screen width; phones)…
+    bigDot: 12,                       // …and the size of the red dot that comes in by their name (px)…
+    bigDotPhone: 8,                   //   …on phones
+    labelLift: 14,                    // the map's name sits this far above the UK's south-east tip, and the
+    labelLiftPhone: 8,                //   other names with it (px; phones)
+    leftPhone: 8,                     // phones: as the layers rise the map shrinks to leave room for their
+                                      // names on the right, and sits this far from the left edge (px)
+    dotMax: 2.5,                      // decision makers: the dots grow with the map up to this radius (px), so
+                                      // they stay small in the closer look
   },
 
   // Colours (CSS variables from css/tokens.css)

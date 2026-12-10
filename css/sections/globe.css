@@ -195,7 +195,36 @@
   pointer-events: none;
   opacity: 0;
 }
+/* The names of the map layers, beside each as it rises out of the map, in
+   section 5's label style (.layers-label in css/sections/map-layers.css).
+   Placed and faded from JS. */
+.ukmap-labels { margin: 0; padding: 0; list-style: none; }
+.ukmap-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 500 13px/1.2 var(--font);
+  color: var(--ink);
+  white-space: pre;           /* (one line, unless the label has a line break) */
+  opacity: 0;
+  pointer-events: none;
+}
+/* Citizen Voices: the decision makers' dots slide into one big red dot, just
+   left of their name. Size and strength set from JS (--dot-size, --dot). */
+.ukmap-label.is-people::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.6em);
+  width: var(--dot-size, 12px);
+  height: var(--dot-size, 12px);
+  margin-top: calc(var(--dot-size, 12px) / -2);
+  border-radius: 50%;
+  background: var(--red-base);
+  opacity: var(--dot, 0);
+}
 @media (max-width: 600px) {
+  .ukmap-label { width: 94px; font-size: 9px; line-height: 1.3; white-space: pre-line; }
   .ukmap-intro { max-width: 80vw; }
   .ukmap-intro .headline { font-size: clamp(22px, min(7.5vw, 7.5vh - 29px), 28px); }
 }

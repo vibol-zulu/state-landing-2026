@@ -14,9 +14,12 @@
 // facing the UK; after that they only move and scale with the map.
 // ---------------------------------------------------------------------------
 
-export function createUkBoundaries({ src, rotate }) {
+// `spots`: how many random spots to keep in each constituency (for the
+// Citizen Voices squares, uk-layers.js); none on islands wholly west of `westEdge`.
+export function createUkBoundaries({ src, rotate, spots: perSeat = 6, westEdge = -Infinity }) {
   let nations = null;   // lines on a globe of radius 1 facing the UK: arrays of x, y, x, y…
   let seats = null;
+  let spots = null;     // per constituency: { spots: [{ x, y }], size } on the same globe
 
   fetch(src)
     .then((r) => r.json())
@@ -40,6 +43,27 @@ export function createUkBoundaries({ src, rotate }) {
       // Only lines shared by two seats: the coast is already drawn as the UK outline.
       nations = toLines(topojson.mesh(topo, obj, (a, b) => a !== b && nation(a) !== nation(b)));
       seats = toLines(topojson.mesh(topo, obj, (a, b) => a !== b && nation(a) === nation(b)));
+      // A few random spots in each constituency, and its size. Each has about
+      // as many people as any other, so one picked at random follows where
+      // people live.
+      const path = d3.geoPath(proj), K = 1e5;   // (tested at this scale: units are tiny)
+      const test = document.createElement('canvas').getContext('2d');
+      spots = topojson.feature(topo, obj).features.map((f, s) => {
+        const [[x0, y0], [x1, y1]] = path.bounds(f);
+        const shape = new Path2D();
+        d3.geoPath(proj, {
+          moveTo(x, y) { shape.moveTo(x * K, y * K); }, lineTo(x, y) { shape.lineTo(x * K, y * K); },
+          closePath() { shape.closePath(); }, arc() {}, rect() {},
+        })(f);
+        const out = [];
+        for (let k = 0; k < 80 && out.length < perSeat; k++) {
+          const x = x0 + (x1 - x0) * rand(s, k + 0.1), y = y0 + (y1 - y0) * rand(s, k + 0.6);
+          if (!test.isPointInPath(shape, x * K, y * K) || proj.invert([x, y])[0] <= westEdge) continue;
+          out.push({ x, y });
+        }
+        if (!out.length) { const [x, y] = path.centroid(f); out.push({ x, y }); }
+        return { spots: out, size: Math.sqrt(path.area(f)) };
+      });
     })
     .catch(() => {});   // no file: no boundary lines
 
@@ -86,5 +110,12 @@ export function createUkBoundaries({ src, rotate }) {
   return {
     draw,
     get ready() { return !!nations; },
+    get spots() { return spots; },
   };
+}
+
+// A steady random number from 0 to 1 for a pair of numbers.
+function rand(a, b) {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
 }

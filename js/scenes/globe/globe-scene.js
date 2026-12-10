@@ -12,12 +12,14 @@
 // Timings live in config.js (TIMELINE).
 // ---------------------------------------------------------------------------
 
-import { CONFIG, TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID } from './config.js';
+import { CONFIG, TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID, DATA } from './config.js';
 import { loadGeo, pickLod, visibleParts } from './geo.js';
 import { createUkCard } from './uk-card.js';
 import { createUkTexture } from './uk-texture.js';
 import { createUkBoundaries } from './uk-boundaries.js';
 import { createTilt } from './tilt.js';
+import { createUkLayers, STACK, mix } from './uk-layers.js';
+import { CONFIG as LAYERS } from '../map-layers/config.js';
 import {
   clamp, clamp01, lerp, easeInOut, easeOut, shortestAngle, cssVar, prefersReducedMotion,
 } from '../../core/utils.js';
@@ -31,6 +33,13 @@ export function createGlobeScene({ root, scroll, toast }) {
   const ukHintEl = root.querySelector('.uk-hint');            // section 2
   const labelEl = root.querySelector('.map-label');    // hover country name
   const ukmapTitleEl = root.querySelector('.ukmap-intro');   // section 2 headline
+  // The names of section 5's layers, beside each one as it rises (the names
+  // come from section 5's settings)
+  const labelEls = [...root.querySelectorAll('.ukmap-label')];
+  labelEls.forEach((el, i) => {
+    el.textContent = LAYERS.layers.find((l) => l.id === STACK[i])?.label ?? '';
+    el.classList.toggle('is-people', STACK[i] === 'people');   // (gets the big red dot)
+  });
   const ctx = canvas.getContext('2d');
   const cardEl = root.querySelector('.uk-card');
   const card = createUkCard(cardEl, CONFIG.card);   // pinned to the UK
@@ -51,7 +60,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   let geo = null;                         // loaded map data
   let width = 0, height = 0, dpr = 1;
   let startScale = 1, landScale = 1, endScale = 1;   // globe size at the start, UK size on arrival, UK size at the very end
-  let ukUnitH = 0;                        // UK height at a scale of 1 (× scale = height in px)
+  let ukEdge = null;                      // the UK's south-east tip (lon, lat), for the layer names
+  let ukUnitH = 0, ukUnitW = 0;           // UK height and width at a scale of 1 (× scale = px)
   let target = CONFIG.target;             // UK centre, refined on load
   let ukFrame = null;                     // UK shape used for centring + sizing
 
@@ -69,6 +79,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   let pointer = null;                     // last mouse position { x, y } for the label
   let ukTexture = null;                   // satellite picture of the UK (section 2), once set up
   let ukBounds = null;                    // nation + constituency lines over it
+  let ukLayers = null;                    // section 5's layers, rising out of the map
+  let stack = null;                       // …how far they have risen this frame (ukLayers.state)
   let ukJumped = false;                   // the UK was clicked: show the section 2 "scroll down" hint on arrival
   let labelHidden = false;                // hide the label after a click until the hovered country changes
   let debug = '';
@@ -82,6 +94,8 @@ export function createGlobeScene({ root, scroll, toast }) {
     ukFrame = framing(geo.ukHigh);
     target = centreOf(ukFrame);
     bindPointer();
+    ukLayers = createUkLayers({ shape: geo.ukHigh, rotate: [-target[0], -target[1]], dotMax: CONFIG.layers.dotMax,
+      dotsShift: CONFIG.layers.dotsShift, dotsShiftPhone: CONFIG.layers.dotsShiftPhone });
     // Satellite picture and boundary lines for inside the UK, unless the connection is weak.
     const c = navigator.connection;
     const T = CONFIG.texture;
@@ -92,7 +106,9 @@ export function createGlobeScene({ root, scroll, toast }) {
         shape: geo.ukHigh,
         height: phone.matches ? T.heightPhone : T.height,
       });
-      ukBounds = createUkBoundaries({ src: CONFIG.boundaries.src, rotate: [-target[0], -target[1]] });
+      ukBounds = createUkBoundaries({
+        src: CONFIG.boundaries.src, rotate: [-target[0], -target[1]], spots: LAYERS.voices.spots, westEdge: DATA.ukWestEdge,
+      });
     }
   }
 
@@ -130,6 +146,12 @@ export function createGlobeScene({ root, scroll, toast }) {
     const f = easeInOut(scroll.between(...TIMELINE.fade));
     const fill = easeInOut(scroll.between(...TIMELINE.ukFill));
 
+    // Section 2: once landed, section 5's layers rise out of the map one by
+    // one into a stack (uk-layers.js).
+    const lifts = STACK.map((id, i) => (i === 0 ? 1 : r >= 1 ? easeInOut(scroll.between(...TIMELINE.lift[id])) : 0));
+    stack = ukLayers ? ukLayers.state(lifts, height * (phone.matches ? LAYERS.gapPhone : LAYERS.gap)) : null;
+    const stackTop = stack ? stack.heights[stack.heights.length - 1] : 0;   // how high the top layer is (px)
+
     // Rotation: from wherever the globe is to the UK, the shortest way round.
     const lon = spinLon + shortestAngle(spinLon, -target[0]) * r;
     const lat = lerp(spinLat, -target[1], r);
@@ -149,16 +171,34 @@ export function createGlobeScene({ root, scroll, toast }) {
         globeScale = Math.max(40, Math.min(startScale, (below - above) / 2 - CONFIG.phoneGap));
       }
     }
-    const scale = globeScale * Math.pow(landScale / globeScale, z) * Math.pow(endScale / landScale, push);
+    let scale = globeScale * Math.pow(landScale / globeScale, z) * Math.pow(endScale / landScale, push);
+    // It lands closer in on the UK, then pulls back out as the first layer
+    // rises, to make room for the stack.
+    scale *= Math.pow(phone.matches ? CONFIG.ukLookPhone : CONFIG.ukLook, z * (1 - lifts[1]));
+    // Closer look at the end of section 2: it grows from a point a third of
+    // the way up the screen (that point stays put). Not once section 5's
+    // layers are up: it would push the stack and its names off the screen.
+    const close = easeInOut(scroll.between(...TIMELINE.ukClose)) * (1 - lifts[1]);
+    const k = Math.pow(CONFIG.ukCloser, close);
+    // Phones: the map fills the screen, so as the first layer rises it shrinks
+    // to leave a column for the layer names on the right, and moves left (as
+    // in section 5).
+    let cx = width / 2;
+    const room = phone.matches ? lifts[1] : 0;
+    if (room > 0) {
+      const fitW = width - LAYERS.labelGapPhone - LAYERS.rightSpacePhone - (labelEls[0]?.offsetWidth ?? 0) - CONFIG.layers.leftPhone;
+      scale = lerp(scale, Math.min(scale, fitW / ukUnitW), room);
+      cx = lerp(cx, CONFIG.layers.leftPhone + (ukUnitW * scale) / 2, room);
+    }
     // Centre of the screen, until the UK gets too tall to fit. From then on it
     // grows upwards, so its south coast stays in view and the top runs off.
     const cy0 = Math.min(lerp(homeY, height / 2, z), height * (1 - CONFIG.ukBottomGap) - (ukUnitH * scale) / 2);
-    // Closer look at the end of section 2: it grows from a point a third of
-    // the way up the screen (that point stays put).
-    const k = Math.pow(CONFIG.ukCloser, easeInOut(scroll.between(...TIMELINE.ukClose)));
     const ay = height * CONFIG.ukCloseAt;
-    const cy = ay + (cy0 - ay) * k;
-    projection.rotate([lon, lat]).scale(scale * k).translate([width / 2, cy]);
+    // (phones: down by half the stack's height, so the whole stack stays centred)
+    // (desktop: the whole stack moves up a little as it rises, off the bottom of the screen)
+    const raise = phone.matches ? 0 : height * CONFIG.layers.raise * lifts[1];
+    const cy = ay + (cy0 - ay) * k + (stackTop / 2) * room - raise;
+    projection.rotate([lon, lat]).scale(scale * k).translate([cx, cy]);
 
     // Section 2: the map leans back, so the north runs off into the distance.
     // It leans at least `min`, and further whenever that's needed to keep the
@@ -167,17 +207,19 @@ export function createGlobeScene({ root, scroll, toast }) {
     // like a ship heading down towards the ground (`dive`).
     const T = CONFIG.ukTilt;
     const tiltIn = easeInOut(scroll.between(...TIMELINE.ukTilt));
-    const dive = easeInOut(scroll.between(...TIMELINE.ukClose));
+    const dive = close;
     tilt.set(0, 1, 0, 0);
     if (tiltIn > 0) {
       const dist = height * lerp(T.perspective, T.dive.perspective, dive);
-      tilt.set(0, dist, width / 2, height);
-      const north = height - (cy - (ukUnitH * scale * k) / 2);   // UK's north edge: px up from the bottom
-      const room = height - (ukmapTitleEl.offsetTop + ukmapTitleEl.offsetHeight + height * CONFIG.ukHeadlineGap);
+      const base = height - raise;   // it leans about this line (the bottom of the screen, moved up with the stack)
+      tilt.set(0, dist, width / 2, base);
+      const north = base - (cy - (ukUnitH * scale * k) / 2);   // UK's north edge: px up from that line
+      // (and so the top of the stack does too, as its layers rise)
+      const below = Math.max(1, base - (ukmapTitleEl.offsetTop + ukmapTitleEl.offsetHeight + height * CONFIG.ukHeadlineGap) - stackTop);
       const rad = Math.PI / 180;
-      const fit = Math.min(T.max * rad, Math.max(T.min * rad, tilt.angleToFit(north, room)));
+      const fit = Math.min(T.max * rad, Math.max(T.min * rad, tilt.angleToFit(north, below)));
       const angle = Math.max(T.min * rad, fit - T.dive.angle * rad * dive);
-      tilt.set(angle * tiltIn, dist, width / 2, height);
+      tilt.set(angle * tiltIn, dist, width / 2, base);
     }
 
     // UK card: follows the UK, fades as it turns away and as scrolling moves on.
@@ -208,8 +250,7 @@ export function createGlobeScene({ root, scroll, toast }) {
     updateLabel();
     // The satellite picture only lines up once the globe has finished turning.
     const tex = r >= 1 ? easeInOut(scroll.between(...TIMELINE.ukTexture)) : 0;
-    const lines = r >= 1 ? [easeInOut(scroll.between(...TIMELINE.ukNations)), easeInOut(scroll.between(...TIMELINE.ukSeats))] : [0, 0];
-    draw(f, fill, stem, tex, lines);
+    draw(f, fill, stem, tex, now);
 
     debug = `rotate ${r.toFixed(2)}  zoom ${z.toFixed(2)}  push ${push.toFixed(2)}  fade ${f.toFixed(2)}`;
   }
@@ -236,8 +277,8 @@ export function createGlobeScene({ root, scroll, toast }) {
   // -------------------------------------------------------------------------
 
   // `tex` is how far the satellite picture has faded in (0–1);
-  // `lines` how far the nation and constituency lines have ([0–1, 0–1]).
-  function draw(fade, ukFill, stem, tex, lines) {
+  // section 5's layers rise out of the map as `stack` says.
+  function draw(fade, ukFill, stem, tex, now) {
     const line = cssVar('--line');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -297,34 +338,52 @@ export function createGlobeScene({ root, scroll, toast }) {
       ctx.strokeStyle = line;
     }
 
-    // UK fill fades in as we land on the UK.
+    // Once landed, the map is the bottom layer of a stack: section 5's
+    // layers rise out of it and it fades back as they do (as in section 5).
+    const st = stack, G = LAYERS.colours.ground;
+    const a0 = st ? st.alpha[0] : 1, soft0 = st ? st.soft[0] : 0;
+    const faded = cssVar(LAYERS.colours.faded);
+
+    // UK fill fades in as we land on the UK, on a thin slab with a soft
+    // shadow: its edge shows below it.
     if (ukFill > 0.001) {
-      ctx.globalAlpha = ukFill;
+      ctx.save();
+      ctx.globalAlpha = ukFill * a0;
+      ctx.shadowColor = LAYERS.colours.shadow;
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, G.thickness * dpr);
+      ctx.fillStyle = mix(G.edge, faded, soft0);
+      ctx.beginPath(); path(ukShape); ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = ukFill * a0;
       ctx.fillStyle = cssVar(CONFIG.colours.ukFill);
       ctx.beginPath(); path(ukShape); ctx.fill();
     }
 
     // Satellite picture inside the UK: over the fill, under the outline.
     if (ukTexture && tex > 0.001) {
-      ukTexture.draw(ctx, projection, tilt, () => path(ukShape), tex, height);
+      ukTexture.draw(ctx, projection, tilt, () => path(ukShape), tex * a0, height);
     }
 
-    // Boundary lines on the satellite picture (only with it: they are light lines).
-    if (ukBounds && ukTexture?.ready && (lines[0] > 0.001 || lines[1] > 0.001)) {
-      const B = CONFIG.boundaries;
-      ukBounds.draw(ctx, projection, tilt, () => path(ukShape), {
-        colour: cssVar(B.colour),
-        nationWidth: B.nationWidth, nationAlpha: B.nationAlpha * lines[0],
-        seatWidth: B.seatWidth, seatAlpha: (phone.matches ? B.seatAlphaPhone : B.seatAlpha) * lines[1],
-      });
-    }
-
-    // UK outline
+    // UK outline (it turns a softer grey as the next layer rises out of the map)
     if (hovered?.id !== UK_ID) {
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = a0;
+      ctx.strokeStyle = mix(line, faded, soft0);
       ctx.lineWidth = lerp(CONFIG.lineWidth, CONFIG.ukLineWidth, fade);
       ctx.beginPath(); path(ukShape); ctx.stroke();
+      ctx.strokeStyle = line;
     }
+
+    // Then the layers above it, each with its name beside it.
+    const rings = st && (tex > 0.001 || st.lifts.some((l, i) => i > 0 && l > 0)) ? screenRings(ukShape) : null;
+    if (rings) {
+      ukLayers.draw(ctx, {
+        st, path: () => path(ukShape), rings, projection, tilt, bounds: ukBounds, dpr, width, height, phone: phone.matches, now,
+      });
+    }
+    placeLabels(st, rings, tex);
+    ctx.globalAlpha = 1;
 
     // Stem + dot linking the UK to its card
     if (stem) {
@@ -336,6 +395,62 @@ export function createGlobeScene({ root, scroll, toast }) {
       ctx.beginPath(); ctx.arc(...stem.from, 3, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
+  }
+
+  // The UK outline where the map is now, as lists of screen points.
+  const ringPath = d3.geoPath({ stream: (out) => projection.stream(tilt.stream(out)) });
+  function screenRings(shape) {
+    const rings = [];
+    let ring = null;
+    ringPath.context({
+      moveTo(x, y) { ring = [[x, y]]; rings.push(ring); },
+      lineTo(x, y) { ring.push([x, y]); },
+      closePath() {}, arc() {}, rect() {},
+    })(shape);
+    return rings;
+  }
+
+  // Every [lon, lat] point of a GeoJSON shape.
+  function* geoPoints(g) {
+    if (!g) return;
+    if (g.type === 'FeatureCollection') for (const f of g.features) yield* geoPoints(f);
+    else if (g.type === 'Feature') yield* geoPoints(g.geometry);
+    else if (g.type === 'GeometryCollection') for (const x of g.geometries) yield* geoPoints(x);
+    else if (g.type === 'Polygon') for (const r of g.coordinates) yield* r;
+    else if (g.type === 'MultiPolygon') for (const p of g.coordinates) for (const r of p) yield* r;
+  }
+
+  // Each layer's name, out to the right of the stack (all in one column, as
+  // in section 5), level with that layer's south-east tip. The map's name
+  // comes in with the satellite picture, the others as their layers rise.
+  // Citizen Voices has no layer of its own: its name sits above the decision
+  // makers' as far as theirs is above Legal & Knowledge, and comes in once their dots have slid right and gone,
+  // as a big red dot comes in by their name.
+  function placeLabels(st, rings, texIn) {
+    let ex = -Infinity;   // the map's right edge
+    if (rings) for (const ring of rings) for (const [x] of ring) if (x > ex) ex = x;
+    const pe = ukEdge && projection(ukEdge);
+    // how high the UK's south-east tip is (the names sit a little above it)
+    const ey = (pe ? tilt.point(pe[0], pe[1])[1] : 0) - (phone.matches ? CONFIG.layers.labelLiftPhone : CONFIG.layers.labelLift);
+    const P = phone.matches;
+    const right = width - (P ? LAYERS.rightSpacePhone : LAYERS.rightSpace);
+    const gapX = P ? LAYERS.labelGapPhone : LAYERS.labelGap;
+    const pi = STACK.indexOf('people');
+    labelEls.forEach((el, i) => {
+      const id = STACK[i];
+      const show = !rings ? 0 : i === 0 ? texIn : id === 'voices' ? st.after : st.lifts[i];
+      el.style.opacity = show.toFixed(3);
+      if (id === 'people') {
+        el.style.setProperty('--dot', st.after.toFixed(3));
+        el.style.setProperty('--dot-size', `${P ? CONFIG.layers.bigDotPhone : CONFIG.layers.bigDot}px`);
+      }
+      if (show <= 0.001) return;
+      const x = Math.min(ex + gapX, right - el.offsetWidth);
+      const y = id === 'voices'
+        ? ey - st.heights[pi] - (st.heights[pi] - st.heights[pi - 1]) - el.offsetHeight / 2
+        : ey - st.heights[i] - el.offsetHeight / 2;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    });
   }
 
   // The UK shape used for centring and sizing. Leaves out specks like Rockall,
@@ -353,6 +468,15 @@ export function createGlobeScene({ root, scroll, toast }) {
     projection.rotate([-target[0], -target[1]]).scale(1).translate([0, 0]);
     const [[x0, y0], [x1, y1]] = d3.geoPath(projection).bounds(ukFrame);
     ukUnitH = y1 - y0;
+    ukUnitW = x1 - x0;
+    // The UK's south-east tip (Kent), facing it straight on (lon, lat): the
+    // map's name is level with it, the other names above. Picked once, so it
+    // doesn't jump from one stretch of coast to another as the map leans back.
+    let best = -Infinity;
+    for (const pt of geoPoints(geo.ukLow)) {
+      const p = projection(pt);
+      if (p && p[0] + p[1] > best) { best = p[0] + p[1]; ukEdge = pt; }   // (furthest right and down)
+    }
     endScale = Math.min((width * CONFIG.ukFit) / (x1 - x0), (height * CONFIG.ukFit) / ukUnitH);
     landScale = endScale * CONFIG.ukArrive;
   }
