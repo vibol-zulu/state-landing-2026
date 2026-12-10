@@ -592,7 +592,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
       // Ease-out so the glide moves the moment the UK is clicked.
       scroll.scrollTo(scroll.at(...landedAt()), CONFIG.jumpDuration, 'uk', (t) => easeOut(t, CONFIG.jumpEase));
     } else {
-      notice.show(e.clientX, e.clientY);   // "Not live yet. Sign up to help build State."
+      notice.show(e.clientX, e.clientY);   // "Not live yet. Sign up to build State."
     }
   }
 
