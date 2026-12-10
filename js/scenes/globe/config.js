@@ -132,7 +132,8 @@ export const CONFIG = {
     labelLiftPhone: 8,                //   other names with it (px; phones)
     leftPhone: 8,                     // phones: as the layers rise the map shrinks to leave room for their
                                       // names on the right, and sits this far from the left edge (px)…
-    sizePhone: 0.85,                  // …then is this much bigger (over 1) or smaller (under 1)
+    sizePhone: 0.85,                  // …then is this much bigger (over 1) or smaller (under 1)…
+    shiftPhone: 24,                   // …and the whole stack, names included, moves this far right (px)
     dotMax: 2.5,                      // decision makers: the dots grow with the map up to this radius (px), so
                                       // they stay small in the closer look
   },
@@ -227,6 +228,7 @@ export const COUNTRIES = {
         raise: 0.11,
         left: 0.03,
         sizePhone: 1.25,              // (wide, so it fits the phone column small: grow it)
+        shiftPhone: 0,
         labelAnchorLowest: true,      // the names line up with the mainland's lowest point (the Pyrenees coast)
         labelLift: -20,               // (below 0 = lower)
         labelLiftPhone: -6,
