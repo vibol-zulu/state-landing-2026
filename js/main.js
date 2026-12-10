@@ -10,6 +10,7 @@ import { cycleCards } from './ui/card-cycle.js';
 import { footerMenu } from './ui/footer-menu.js';
 import { createBackToStart } from './ui/back-to-start.js';
 import { createToast } from './ui/toast.js';
+import { createNotice } from './ui/notice.js';
 import { createGlobeScene } from './scenes/globe/globe-scene.js';
 import { createVideoScene } from './scenes/video/video-scene.js';
 import { createMapLayersScene } from './scenes/map-layers/map-layers-scene.js';
@@ -24,6 +25,7 @@ const SETTINGS = {
 // Core + page UI
 const scroll = createScroll({ smoothing: SETTINGS.smoothing });
 const toast = createToast(document.getElementById('toast'), { duration: SETTINGS.toastDuration });
+const notice = createNotice(document.querySelector('.notice'));   // "Not live yet" (section 1)
 const progress = createProgressMeter(document.querySelector('.progress'), {
   hideAt: document.querySelector('.footer-cta'),
 });
@@ -32,6 +34,7 @@ const darkScenes = [...document.querySelectorAll('.scene[data-dark]')];   // sce
 const backToStart = createBackToStart(document.querySelector('.reset'), {
   onClick: () => {
     toast.hide();
+    notice.hide();
     scroll.scrollTo(0, SETTINGS.resetDuration, 'top');
   },
   stopAbove: document.querySelector('.footer-base'),
@@ -61,6 +64,7 @@ const globe = createGlobeScene({
   root: document.querySelector('[data-scene="globe"]'),
   scroll,
   toast,
+  notice,
 });
 const video = createVideoScene({
   root: document.querySelector('[data-scene="video"]'),

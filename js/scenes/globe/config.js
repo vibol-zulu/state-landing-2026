@@ -180,7 +180,7 @@ export const UK_ID = '826';   // the country sections 1 and 2 head for unless an
 export const HOTSPOTS = {
   '826': { name: 'United Kingdom', action: 'jump' },  // scrolls to the UK map (TIMELINE.landed)
   '250': { name: 'France',         action: 'jump' },  // scrolls to the France map instead
-  '840': { name: 'United States',  action: 'soon' },  // shows "Coming soon"
+  '840': { name: 'United States',  action: 'soon' },  // shows "Not live yet" (js/ui/notice.js)
   '124': { name: 'Canada',         action: 'soon' },
   '036': { name: 'Australia',      action: 'soon' },
 };

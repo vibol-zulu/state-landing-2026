@@ -26,7 +26,7 @@ import {
   clamp, clamp01, lerp, easeInOut, easeOut, shortestAngle, cssVar, prefersReducedMotion,
 } from '../../core/utils.js';
 
-export function createGlobeScene({ root, scroll, toast }) {
+export function createGlobeScene({ root, scroll, toast, notice }) {
   // The settings in use: CONFIG with the changes for the country being headed
   // for (the UK unless another was clicked; see useCountry).
   let CONFIG = countryConfig(UK_ID);
@@ -581,12 +581,13 @@ export function createGlobeScene({ root, scroll, toast }) {
     if (!hit) return;
     if (HOTSPOTS[hit.id].action === 'jump') {
       toast.hide();
+      notice.hide();
       if (hit.id in COUNTRIES && hit.id !== countryId) useCountry(hit.id);
       ukJumped = true;
       // Ease-out so the glide moves the moment the UK is clicked.
       scroll.scrollTo(scroll.at(...TIMELINE.landed), CONFIG.jumpDuration, 'uk', (t) => easeOut(t, CONFIG.jumpEase));
     } else {
-      toast.show('Coming soon', e.clientX, e.clientY);
+      notice.show(e.clientX, e.clientY);   // "Not live yet. Sign up to help build State."
     }
   }
 
@@ -642,7 +643,7 @@ export function createGlobeScene({ root, scroll, toast }) {
       }
       drag = null;
       if (wasClick) {
-        labelHidden = true;   // don't cover the "Coming soon" message
+        labelHidden = true;   // don't cover the "Not live yet" card
         handleClick(e);
       }
       hovered = interactive ? hitTest(...local(e)) : null;
