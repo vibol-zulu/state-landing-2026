@@ -25,7 +25,7 @@ export const TIMELINE = {
 export const CONFIG = {
   src: 'data/uk-constituencies.json',   // ONS constituencies, July 2024 (also used in section 2)
 
-  // The layers, bottom to top. `label` is the text beside each layer (empty: none);
+  // The layers, bottom to top. `label` is the text beside each layer (empty: none; \n: a line break);
   // `title` and `text` are the headline and subtext bottom left while that layer is the newest one;
   // `rise` is how far it rises above the layer below, in gaps (default 1);
   // `hidden: true` leaves a layer out (and its label) for now.
@@ -49,7 +49,7 @@ export const CONFIG = {
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
     { id: 'legal',      label: 'Legal & Knowledge', title: 'Placeholder Headline 3', rise: 0.6,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'people',     label: 'Representatives & Decision Makers', title: 'Placeholder Headline 4', rise: 1.4,
+    { id: 'people',     label: 'Representatives &\nDecision Makers', title: 'Placeholder Headline 4', rise: 1.4,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
     { id: 'voices',     label: 'Citizen Voices',       title: 'Placeholder Headline 5', rise: 0,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },

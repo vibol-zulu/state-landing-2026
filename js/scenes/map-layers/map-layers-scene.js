@@ -412,8 +412,8 @@ export function createMapLayersScene({ root, scroll }) {
     // of their picture (the rest overlaps the bottom map); elsewhere:
     // fitHeight of the screen)
     const V = CONFIG.voices;
-    const peopleEl = pi > 0 ? labelEls[pi] : null;   // (its one line: it can wrap while it's in the column)
-    const peopleRoom = P && peopleEl ? square.offsetHeight * (1 - V.overlapPhone) + V.squareSpace + parseFloat(getComputedStyle(peopleEl).lineHeight) + V.headlineSpacePhone : 0;
+    const peopleEl = pi > 0 ? labelEls[pi] : null;   // (its lines once it moves: it can wrap more while it's in the column)
+    const peopleRoom = P && peopleEl ? square.offsetHeight * (1 - V.overlapPhone) + V.squareSpace + parseFloat(getComputedStyle(peopleEl).lineHeight) * layers[pi].label.split('\n').length + V.headlineSpacePhone : 0;
     // (the blocks reach half their size above the top row)
     const C5 = CONFIG.collective;
     const zoneTop = P ? CONFIG.topSpacePhone + (C5.gridPhone * (C5.squarePhone + C5.spacePhone)) / 2 : 0;
@@ -899,8 +899,9 @@ export function createMapLayersScene({ root, scroll }) {
       if (el && !el.hidden) {
         // (On one line once it moves: on phones the labels can wrap.)
         if (id === 'people') {
-          el.style.whiteSpace = gather > 0 ? 'nowrap' : '';
+          el.style.whiteSpace = gather > 0 ? 'pre' : '';
           el.style.width = gather > 0 ? 'auto' : '';   // (on phones the column is narrow)
+          el.style.textAlign = gather > 0 ? 'center' : '';   // (centred under the picture)
         }
         let x = lx, y = ey - el.offsetHeight / 2;
         // Decision makers: as its dots fade, the label slides straight across
