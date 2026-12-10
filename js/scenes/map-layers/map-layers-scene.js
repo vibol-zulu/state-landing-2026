@@ -909,11 +909,13 @@ export function createMapLayersScene({ root, scroll }) {
       const lx = labelX + (id === 'people' ? slide : 0);
       const el = labelEls[i];
       if (el && !el.hidden) {
-        // (On one line once it moves: on phones the labels can wrap.)
+        // (Its own line breaks only, once it moves: on phones the labels can wrap.)
         if (id === 'people') {
-          el.style.whiteSpace = gather > 0 ? 'pre' : '';
-          el.style.width = gather > 0 ? 'auto' : '';   // (on phones the column is narrow)
-          el.style.textAlign = gather > 0 ? 'center' : '';   // (centred under the picture)
+          // (halfway across it switches to how it sits under the picture)
+          const under = gather >= 0.5;
+          el.style.whiteSpace = under ? 'pre' : '';
+          el.style.width = under ? 'auto' : '';   // (on phones the column is narrow)
+          el.style.textAlign = under ? 'center' : '';   // (centred under the picture)
         }
         let x = lx, y = ey - el.offsetHeight / 2;
         // Decision makers: as its dots fade, the label slides straight across
