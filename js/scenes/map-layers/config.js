@@ -12,11 +12,12 @@
 // goes). The bottom layer and its label are there from the start.
 export const TIMELINE = {
   lift: {
-    boundaries: [['map-layers', 0.033], ['map-layers', 0.196]],
-    people:     [['map-layers', 0.24],  ['map-layers', 0.415]],
-    voices:     [['map-layers', 0.458], ['map-layers', 0.611]],
-    collective: [['map-layers', 0.655], ['map-layers', 0.745]],   // shorter: half a screen
-    bridge:     [['map-layers', 0.79],  ['map-layers', 0.944]],
+    boundaries: [['map-layers', 0.027], ['map-layers', 0.162]],
+    legal:      [['map-layers', 0.199], ['map-layers', 0.334]],
+    people:     [['map-layers', 0.370], ['map-layers', 0.515]],
+    voices:     [['map-layers', 0.551], ['map-layers', 0.678]],
+    collective: [['map-layers', 0.714], ['map-layers', 0.789]],   // shorter: half a screen
+    bridge:     [['map-layers', 0.826], ['map-layers', 0.954]],
   },
   // then: hold with the layers apart until section 6 scrolls in
 };
@@ -30,6 +31,8 @@ export const CONFIG = {
   // `hidden: true` leaves a layer out (and its label) for now.
   //   ground      the satellite picture of the UK (the same one as section 2)
   //   boundaries  how the UK is governed: nation borders + 650 constituencies
+  //   legal       Legal & Knowledge: a light blue see-through slab, extruded
+  //               from the boundaries layer (see `colours.legal`)
   //   people      who decides: a dot matrix in the shape of the UK, one dot per
   //               MP (see `people` below)
   //   voices      Citizen Voices: the dots slide left and fade out, a big
@@ -40,17 +43,19 @@ export const CONFIG = {
   //               (see `collective` below)
   //   bridge      Bridge Ranking: a common ground counter above each block
   layers: [
-    { id: 'ground',     label: 'The United Kingdom',   title: 'Placeholder Headline 1',
+    { id: 'ground',     label: 'Geography (UK)',       title: 'Placeholder Headline 1',
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'boundaries', label: 'Ward & Constituency', title: 'Placeholder Headline 2',
+    { id: 'boundaries', label: 'Political & Civic Boundaries', title: 'Placeholder Headline 2', rise: 0.6,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'people',     label: 'Decision makers',      title: 'Placeholder Headline 3', rise: 1.4,
+    { id: 'legal',      label: 'Legal & Knowledge', title: 'Placeholder Headline 3', rise: 0.6,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'voices',     label: 'Citizen Voices',       title: 'Placeholder Headline 4', rise: 0,
+    { id: 'people',     label: 'Representatives & Decision Makers', title: 'Placeholder Headline 4', rise: 1.4,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'collective', label: 'Collective Intelligence', title: 'Placeholder Headline 5', rise: 1.5,
+    { id: 'voices',     label: 'Citizen Voices',       title: 'Placeholder Headline 5', rise: 0,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
-    { id: 'bridge',     label: 'Bridge Ranking',       title: 'Placeholder Headline 6',
+    { id: 'collective', label: 'Collective Intelligence', title: 'Placeholder Headline 6', rise: 1.5,
+      text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
+    { id: 'bridge',     label: 'Bridge Ranking',       title: 'Placeholder Headline 7', rise: 1.5,
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
   ],
 
@@ -78,6 +83,15 @@ export const CONFIG = {
       lines: '#F7F3EE',         // lines between the nations
       lineWidth: 1.6,           // (px)
     },
+    // The Legal & Knowledge layer: a light blue slab extruded from the
+    // boundaries layer (its bottom sits on it), like a see-through container.
+    // No outlines. Drawn solid, then laid down at `opacity`.
+    legal: {
+      fill: '#DCEAF6',          // top
+      edge: '#B9D2E8',          // sides
+      minIsland: 6,             // islands narrower than this (px) get no sides
+      opacity: 0.5,
+    },
     outline: '--line',          // UK outline on each layer…
     faded: '--grey-500',        // …and the softer grey its lines turn as the next layer rises out of it
     // The decision makers layer
@@ -103,17 +117,20 @@ export const CONFIG = {
   dimBelow: 0.85,               // a layer fades by this much as the next one rises out of it (0 = not at all, 1 = gone)
   dimUnderPeople: 0.6,         // as the decision makers layer rises, the layers under it fade by this much more
   fit: 0.5,                     // the stack is at most this share of the screen wide (wide screens)…
-  fitPhone: 0.7,                // …and on phones
+  fitPhone: 0.8,                // …and on phones
   fitHeight: 0.74,              // …and at most this share of its height, with the layers apart
   centreX: 0.48,                // where the stack sits across the screen (share of its width)…
   centreXPhone: 0.41,           // …on phones (leaves room for the labels on the right)
   centreY: 0.56,                // …and down it (share of its height): the middle of the stack once apart
+  nav: { duration: 1.6 },       // back and forward buttons: seconds to glide to the next layer
+  topSpacePhone: 56,            // on phones the stack fills the space under the top bar (px)…
+  headlineSpacePhone: 20,       // …down to this far above the headlines (px), centred in it
   rightSpace: 80,               // keep the labels this far from the right edge (px; the progress meter is there)…
-  rightSpacePhone: 36,          // …on phones
+  rightSpacePhone: 26,          // …on phones
 
   // Decision makers layer: a dot matrix in the shape of the UK, one dot per
   // MP, with faint lines down to the layer below. Hovering a dot (tapping on
-  // phones) shows a card.
+  // tablets) shows a card; not on phones.
   people: {
     count: 650,                 // how many dots (one per MP)
     dotSize: 0.22,              // dot radius, as a share of the space between dots
@@ -152,6 +169,8 @@ export const CONFIG = {
     gather: 0.7,                // share of the layer's rise for the dots to fade and their label to move…
                                 //   …the institution picture, the pink squares and the Citizen Voices label
                                 //   fade in over the rest
+    headlineSpacePhone: 14,     // on phones the label and picture move down to just above the headlines: this far (px)…
+    overlapPhone: 0.75,         // …and this much of the picture's height may overlap the bottom map (0–1)
     squareSpace: 12,            // space between the decision makers label and the picture above it (px)
     count: 46,                  // squares in the air at once…
     countPhone: 28,             // …on phones
@@ -177,12 +196,11 @@ export const CONFIG = {
   // Bridge Ranking, minority and majority fade away (see `bridge` below).
   collective: {
     // The blocks, left to right: `at` where it sits across the map (share of
-    // its width), `atPhone` on phones (clear of the decision makers' square on
-    // the left); `mix` the share of its pixels in each shade.
+    // its width), `atPhone` on phones; `mix` the share of its pixels in each shade.
     blocks: [
-      { at: 0.26, atPhone: 0.52, mix: { minority: 0.5,  majority: 0.32, common: 0.18 } },
-      { at: 0.54, atPhone: 0.73, mix: { minority: 0.3,  majority: 0.42, common: 0.28 } },
-      { at: 0.82, atPhone: 0.94, mix: { minority: 0.2,  majority: 0.58, common: 0.22 } },
+      { at: 0.26, atPhone: 0.2,  mix: { minority: 0.5,  majority: 0.32, common: 0.18 } },
+      { at: 0.54, atPhone: 0.5,  mix: { minority: 0.3,  majority: 0.42, common: 0.28 } },
+      { at: 0.82, atPhone: 0.8,  mix: { minority: 0.2,  majority: 0.58, common: 0.22 } },
     ],
     // The pixels' colours, and how strong (0–1).
     // `bridged`: what they turn into on Bridge Ranking (alpha 0: they fade away).
@@ -194,9 +212,9 @@ export const CONFIG = {
     grid: 9,                    // pixels along each side of a block…
     gridPhone: 7,               // …on phones
     square: 3.5,                // pixel size (px)…
-    squarePhone: 2.5,           // …on phones
+    squarePhone: 3.5,           // …on phones
     space: 1.5,                 // space between pixels (px)…
-    spacePhone: 1,              // …on phones
+    spacePhone: 1.2,            // …on phones
     appear: 0.5,                // seconds the blocks take to fade in, once the layer has risen all the way
     period: 7,                  // seconds for a block to fill and start again…
     hold: 0.15,                 // …the share of that it stays at its fullest
@@ -246,5 +264,5 @@ export const CONFIG = {
   seatWidth: 0.5,
   seatAlpha: 0.55,
   labelGap: 52,                 // space between a layer's right edge and its label…
-  labelGapPhone: 14,            // …on phones
+  labelGapPhone: 8,             // …on phones
 };

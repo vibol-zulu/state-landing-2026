@@ -5,7 +5,7 @@
 //   ground      the satellite picture of the UK (the same one as section 2)
 //   boundaries  how the UK is governed: nation borders + 650 constituencies
 //   people      a dot matrix in the shape of the UK, one dot per MP, with
-//               faint lines down to the layer below; hover a dot for its card
+//               faint lines down to the layer below; hover a dot for its card (not on phones)
 //   voices      Citizen Voices: the dots slide left and fade out, a big
 //               square fades in over the headline; pink squares bubble up
 //               from the layer 2 map
@@ -100,10 +100,10 @@ export function createMapLayersScene({ root, scroll }) {
   // -------------------------------------------------------------------------
 
   // Hovering a dot shows its card; on touch screens a tap
-  // shows it, and a tap anywhere else hides it.
+  // shows it, and a tap anywhere else hides it. Not on phones.
   // The nearest dot within a few px of the pointer, or -1.
   const dotAt = (e) => {
-    if (!dotXY) return -1;
+    if (!dotXY || phone.matches) return -1;   // (no cards on phones)
     const b = canvas.getBoundingClientRect();
     const px = e.clientX - b.left, py = e.clientY - b.top;
     let best = -1, bestD = 8;
@@ -126,6 +126,26 @@ export function createMapLayersScene({ root, scroll }) {
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'mouse') setHover(dotAt(e));
   });
+
+  // Back and forward: glide to where the previous or next layer has
+  // finished rising (the bottom layer: the start of the section). During a
+  // glide, the next press goes on from where it's heading.
+  const navBtns = [...root.querySelectorAll('.layers-nav-btn')];
+  const stops = layers.map((l, i) => (i === 0 ? 0 : TIMELINE.lift[l.id][1][1] + 0.004));
+  let navTo = 0;   // where the last glide was heading (0–1 through the section)
+  // (where the page really is: the smoothed scroll lags behind it)
+  const navAt = () => {
+    if (scroll.autoTag === 'layers') return navTo;
+    const a = scroll.at('map-layers', 0), b = scroll.at('map-layers', 1);
+    return (window.scrollY - a) / (b - a);
+  };
+  navBtns.forEach((btn) => btn.addEventListener('click', () => {
+    const p = navAt(), forward = btn.dataset.step > 0;
+    const to = forward ? stops.find((s) => s > p + 0.01) : stops.findLast((s) => s < p - 0.01);
+    if (to === undefined) return;
+    navTo = to;
+    scroll.scrollTo(scroll.at('map-layers', to), CONFIG.nav.duration, 'layers');
+  }));
 
   // The card: one row for the MP, a small heading, then up to
   // CONFIG.people.councillors.max rows for councillors (how many show
@@ -319,6 +339,7 @@ export function createMapLayersScene({ root, scroll }) {
         ...C.ground, edge: col(C.ground.edge), lines: col(C.ground.lines),
         nations: Object.fromEntries(Object.entries(C.ground.nations).map(([k, v]) => [k, col(v)])),
       },
+      legal: { ...C.legal, fill: col(C.legal.fill), edge: col(C.legal.edge) },
       slab: col(C.slab), sheet: col(C.sheet), outline: col(C.outline), borders: col(C.borders), faded: col(C.faded),
       seats: col(C.seats), voices: col(C.voices), shadow: C.shadow,
       people: Object.fromEntries(Object.entries(C.people).map(([k, v]) => [k, col(v)])),
@@ -332,6 +353,11 @@ export function createMapLayersScene({ root, scroll }) {
     // Only draw while the stage is on screen.
     const r = root.getBoundingClientRect();
     if (!geo || r.bottom <= 0 || r.top >= innerHeight) return;
+
+    // (back: not before the first layer; forward: not past the last)
+    const navP = navAt();
+    navBtns[0].disabled = navP <= stops[0] + 0.01;
+    navBtns[1].disabled = navP >= stops[stops.length - 1] - 0.01;
 
     const P = phone.matches;
     const n = layers.length;
@@ -367,8 +393,9 @@ export function createMapLayersScene({ root, scroll }) {
     const k = CONFIG.squash;
     // The labels sit in a column to the right of the stack; keep them clear
     // of the right edge (and the progress meter there).
-    const labelW = Math.max(0, ...labelEls.filter((el) => !el.hidden).map((el) => el.offsetWidth));
-    const left = P ? 12 : 24;
+    // (not the decision makers' label: it moves away, and it's the longest)
+    const labelW = Math.max(0, ...labelEls.filter((el, i) => !el.hidden && i !== pi).map((el) => el.offsetWidth));
+    const left = P ? 6 : 24;
     const labelGap = P ? CONFIG.labelGapPhone : CONFIG.labelGap;
     const right = width - (P ? CONFIG.rightSpacePhone : CONFIG.rightSpace) - labelW - labelGap;
     // Size: as big as fits across (fit, and room for the labels) and down
@@ -379,8 +406,19 @@ export function createMapLayersScene({ root, scroll }) {
     // point, up to `totalRise` gaps up. Both must fit.
     const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
     let mapRise = 0;
-    for (let i = 1; i < n && ['ground', 'boundaries'].includes(layers[i].id); i++) mapRise += rise(i);
-    const avail = height * CONFIG.fitHeight;
+    for (let i = 1; i < n && ['ground', 'boundaries', 'legal'].includes(layers[i].id); i++) mapRise += rise(i);
+    // (on phones: the space between the top bar and the headlines, less
+    // room just above the headlines for the decision makers' label and some
+    // of their picture (the rest overlaps the bottom map); elsewhere:
+    // fitHeight of the screen)
+    const V = CONFIG.voices;
+    const peopleEl = pi > 0 ? labelEls[pi] : null;   // (its one line: it can wrap while it's in the column)
+    const peopleRoom = P && peopleEl ? square.offsetHeight * (1 - V.overlapPhone) + V.squareSpace + parseFloat(getComputedStyle(peopleEl).lineHeight) + V.headlineSpacePhone : 0;
+    // (the blocks reach half their size above the top row)
+    const C5 = CONFIG.collective;
+    const zoneTop = P ? CONFIG.topSpacePhone + (C5.gridPhone * (C5.squarePhone + C5.spacePhone)) / 2 : 0;
+    const zoneBottom = P ? intro.offsetTop - peopleRoom - CONFIG.headlineSpacePhone : height;
+    const avail = P ? zoneBottom - zoneTop : height * CONFIG.fitHeight;
     const S = Math.min(
       (width * (P ? CONFIG.fitPhone : CONFIG.fit)) / bw,
       (right - left) / bw,
@@ -409,7 +447,7 @@ export function createMapLayersScene({ root, scroll }) {
     // The bottom layer stays put: placed so what's drawn is centred (at
     // centreY) once all the layers are up.
     const top = Math.min(S * k * box.y0 - gap * mapRise, S * k * edge.y - gap * totalRise);
-    const base = height * CONFIG.centreY - (top + S * k * box.y1) / 2;
+    const base = (P ? (zoneTop + zoneBottom) / 2 : height * CONFIG.centreY) - (top + S * k * box.y1) / 2;
 
     ctx = main;
     const screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -421,7 +459,6 @@ export function createMapLayersScene({ root, scroll }) {
     // Citizen Voices: how far the dots have slid left (px).
     // First the dots slide left and fade out while their label moves over the
     // headline (`gather`); once it's there, the institution picture fades in above it.
-    const V = CONFIG.voices;
     const gather = easeInOut(clamp01(voicesUp / V.gather));
     const after = clamp01((voicesUp - V.gather) / (1 - V.gather));   // 0→1 once the dots have gone
     const slide = -width * (P ? V.shiftPhone : V.shift) * gather;
@@ -550,14 +587,18 @@ export function createMapLayersScene({ root, scroll }) {
       // (Not under the decision makers or Citizen Voices layers: they have no
       // map, so the layer below stays as it is.)
       const noMap = (l) => ['people', 'voices', 'collective', 'bridge'].includes(l?.id);
-      const next = noMap(layers[i + 1]) ? 0 : lifts[i + 1] ?? 0;
+      // (the Legal & Knowledge slab doesn't count: it's see-through, so the
+      // layer under it stays as it is)
+      const next = noMap(layers[i + 1]) || layers[i + 1]?.id === 'legal' ? 0 : lifts[i + 1] ?? 0;
       const soften = (colour) => mix(colour, colours.faded, next);
       // Fades in as it rises out of the layer below (the bottom layer is always there).
       // …and fades back as the next layer rises out of it.
       const alpha = (i === 0 ? 1 : clamp01(lifts[i] / CONFIG.fadeIn)) * (1 - CONFIG.dimBelow * next)
         // The layers under the decision makers fade back as they rise; layer 2
         // comes back up as Citizen Voices comes in.
-        * (i < pi ? 1 - CONFIG.dimUnderPeople * peopleUp * (id === 'boundaries' ? 1 - voicesUp : 1) : 1);
+        * (i < pi ? 1 - CONFIG.dimUnderPeople * peopleUp * (id === 'boundaries' ? 1 - voicesUp : 1) : 1)
+        // (the Legal & Knowledge slab is drawn solid, then laid down see-through)
+        * (id === 'legal' ? colours.legal.opacity : 1);
       if (alpha <= 0.001) {           // not out yet: nothing to draw, label hidden
         if (labelEls[i]) labelEls[i].style.opacity = 0;
         continue;
@@ -590,7 +631,7 @@ export function createMapLayersScene({ root, scroll }) {
       // On the bottom layer they start at full strength and fade as layer 2 rises.
       const islandsFade = noMap(layers[i]) ? 0 : (1 - CONFIG.islands.opacity) * (i === 0 ? lifts[1] ?? 0 : 1);
       const fadeIslands = islandsFade > 0.001;
-      const own = alpha < 0.999 || fadeIslands;   // drawn on its own first, then faded
+      const own = alpha < 0.999 || fadeIslands || id === 'legal';   // drawn on its own first, then faded
       if (own) {
         ctx = solo;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -600,12 +641,13 @@ export function createMapLayersScene({ root, scroll }) {
       ctx.globalAlpha = a;
 
       // The layer itself: a sheet in the shape of the UK, with a soft shadow.
-      // The base layer is a thin slab: its edge shows below it.
-      const G = colours.ground;
+      // The base layer is a thin slab: its edge shows below it. (Legal &
+      // Knowledge: see below.)
+      const G = colours.ground, L = colours.legal;
       const thick = id === 'ground' ? G.thickness : 0;
       ctx.save();
       const map = !noMap(layers[i]);  // the decision makers and Citizen Voices layers have no map
-      for (let t = thick; map && t >= 0; t--) {
+      for (let t = thick; map && id !== 'legal' && t >= 0; t--) {
         onLayer(t);
         trace(geo.outline, true);
         screen();
@@ -620,6 +662,42 @@ export function createMapLayersScene({ root, scroll }) {
         ctx.fill();
       }
       ctx.restore();
+
+      // Legal & Knowledge: a light blue slab extruded from the layer below:
+      // its bottom sits on that layer, its top on this one, so it grows
+      // taller as the layer rises. No outlines. Each island's whole shape,
+      // sides and all, is one outline: its coast, with the stretches facing
+      // down the screen moved down to the bottom.
+      if (id === 'legal') {
+        const h = heights[i] - heights[i - 1];
+        const turn = (p) => { let s = 0; for (let j = 0; j < p.length; j++) { const [x0, y0] = p[j], [x1, y1] = p[(j + 1) % p.length]; s += x0 * y1 - x1 * y0; } return s; };
+        screen();
+        if (h > 0.5) {
+          ctx.beginPath();
+          for (const l of geo.outline) {
+            let p = [];
+            for (let j = 0; j < l.length; j += 2) p.push(put(l[j], l[j + 1], i));
+            // (no sides for the tiniest islands: they'd show as thin sticks)
+            const xs = p.map(([x]) => x);
+            if (Math.max(...xs) - Math.min(...xs) < L.minIsland) continue;
+            if (turn(p) < 0) p = p.reverse();   // (all the same way round: then "facing down" is going left)
+            for (let j = 0; j < p.length; j++) {
+              const [x0, y0] = p[j], [x1, y1] = p[(j + 1) % p.length];
+              const dy = x1 < x0 ? h : 0;
+              if (j === 0) ctx.moveTo(x0, y0 + dy); else ctx.lineTo(x0, y0 + dy);
+              ctx.lineTo(x1, y1 + dy);
+            }
+            ctx.closePath();
+          }
+          ctx.fillStyle = L.edge;
+          ctx.fill();
+        }
+        onLayer();
+        trace(geo.outline, true);
+        screen();
+        ctx.fillStyle = L.fill;
+        ctx.fill();
+      }
 
       if (id === 'ground') {
         if (texture?.ready) {
@@ -645,7 +723,7 @@ export function createMapLayersScene({ root, scroll }) {
       }
 
       // UK outline
-      if (map) stroke(geo.outline, true, soften(id === 'ground' && !texture?.ready ? G.edge : colours.outline), CONFIG.outlineWidth);
+      if (map && id !== 'legal') stroke(geo.outline, true, soften(id === 'ground' && !texture?.ready ? G.edge : colours.outline), CONFIG.outlineWidth);
 
       // Decision makers: a dot matrix in the shape of the UK, one dot per MP,
       // lying on this layer.
@@ -820,19 +898,31 @@ export function createMapLayersScene({ root, scroll }) {
       const el = labelEls[i];
       if (el && !el.hidden) {
         // (On one line once it moves: on phones the labels can wrap.)
-        if (id === 'people') el.style.whiteSpace = gather > 0 ? 'nowrap' : '';
+        if (id === 'people') {
+          el.style.whiteSpace = gather > 0 ? 'nowrap' : '';
+          el.style.width = gather > 0 ? 'auto' : '';   // (on phones the column is narrow)
+        }
         let x = lx, y = ey - el.offsetHeight / 2;
         // Decision makers: as its dots fade, the label slides straight across
-        // (same height) until it's just left of the map. The
-        // institution picture then comes in above it, centred on it.
+        // (same height) until it's just left of the map (on phones: down to
+        // just above the headlines, under the map). The institution picture
+        // then comes in above it, centred on it.
         if (id === 'people') {
           if (gather > 0) {
             // (it and the picture, centred on each other, end the same
             // distance left of the map as the layer labels start right of it;
-            // but never past the headline's left edge)
+            // but never past the headline's left edge. On phones: lined up
+            // with the headline's left edge.)
             const half = Math.max(el.offsetWidth, square.offsetWidth) / 2;
-            const mid = Math.max(cx + S * box.x0 - labelGap - half, intro.offsetLeft + half);
+            const mid = P ? intro.offsetLeft + half : Math.max(cx + S * box.x0 - labelGap - half, intro.offsetLeft + half);
             x += (mid - el.offsetWidth / 2 - x) * gather;
+            // (on phones: down under the map, its picture overlapping the
+            // bottom map by overlapPhone; but always above the headlines)
+            if (P) {
+              const h = square.offsetHeight;
+              const under = base + S * k * box.y1 - h * V.overlapPhone + h + V.squareSpace;
+              y += (Math.min(under, intro.offsetTop - V.headlineSpacePhone - el.offsetHeight) - y) * gather;
+            }
           }
           peopleLabel = { x: x + el.offsetWidth / 2, y };
         }

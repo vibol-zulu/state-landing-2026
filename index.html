@@ -241,13 +241,25 @@
           <li class="layers-label"></li>
           <li class="layers-label"></li>
           <li class="layers-label"></li>
+          <li class="layers-label"></li>
         </ul>
+        <!-- Back and forward: glide to the previous or next layer (wired up by the scene). -->
+        <div class="layers-nav">
+          <button class="layers-nav-btn" type="button" data-step="-1" aria-label="Previous layer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <button class="layers-nav-btn" type="button" data-step="1" aria-label="Next layer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
         <!-- Card for the hovered dot on the decision makers layer: the MP, then
              their area's councillors. Rows are added by the scene (text from CONFIG.people). -->
         <div class="layers-card" aria-hidden="true"></div>
       </div>
       <!-- Section 5: Map layers. Its length sets how long the layers take to lift apart. -->
-      <section class="scene-section" data-section="map-layers" style="--length: 5.5" aria-label="Map layers"></section>
+      <section class="scene-section" data-section="map-layers" style="--length: 6.64" aria-label="Map layers"></section>
     </div>
 
     <!-- ============ Scene: Spotlight ============
