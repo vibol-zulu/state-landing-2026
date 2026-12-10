@@ -191,9 +191,10 @@ export function createGlobeScene({ root, scroll, toast }) {
     introEl.style.opacity = 1 - scroll.between(...TIMELINE.intro);
     hintEl.style.opacity = 1 - scroll.between(...TIMELINE.hint);
 
-    // Section 2 headline: in as the globe starts leaning back, then it stays (it
-    // scrolls away with the stage as section 3 comes in).
-    ukmapTitleEl.style.opacity = easeInOut(scroll.between(...TIMELINE.ukmapTitle));
+    // Section 2 headline: in with the satellite picture (also when there is
+    // no picture), then it stays (it scrolls away with the stage as section 3
+    // comes in).
+    ukmapTitleEl.style.opacity = easeInOut(scroll.between(...TIMELINE.ukTexture));
 
     // Section 2 "scroll down" hint: only after a click on the UK. The glide
     // stops on the landed frame, so the hint says there is more below. It goes

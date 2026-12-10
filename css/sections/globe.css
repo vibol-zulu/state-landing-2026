@@ -185,7 +185,7 @@
 }
 
 /* Section 2 headline: top left, in the same place and style as the section 1
-   headline. Fades in as the globe starts leaning back (TIMELINE.ukmapTitle) and stays
+   headline. Fades in with the satellite picture (TIMELINE.ukTexture) and stays
    until section 3 scrolls in. */
 .ukmap-intro {
   position: absolute;

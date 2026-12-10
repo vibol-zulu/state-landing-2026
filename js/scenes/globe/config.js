@@ -25,8 +25,6 @@ export const TIMELINE = {
   zoom:        [['globe', 0.56], ['ukmap', 0.24]], // fly in from the whole globe to the UK
   ukTilt:      [['globe', 0.45], ['ukmap', 0.30]], // the globe starts leaning back halfway through section 1 and
                                                    // carries on as it lands on the UK (CONFIG.ukTilt)
-  ukmapTitle:  [['globe', 0.45], ['globe', 0.65]], // the section 2 headline fades in as the globe starts leaning
-                                                   // back (it stays until section 3 scrolls in)
   push:        [['ukmap', 0.12], ['video', 0.00]], // slow push into the UK that never stops: runs through
                                                    // section 2 and on while section 3 scrolls in
 
@@ -34,7 +32,9 @@ export const TIMELINE = {
   fade:        [['ukmap', 0.10], ['ukmap', 0.36]], // fade out everything except the UK
   ukFill:      [['ukmap', 0.19], ['ukmap', 0.40]], // fade in the UK fill colour
   caption:     [['ukmap', 0.19], ['ukmap', 0.33]], // fade out "globe paused"
-  ukTexture:   [['ukmap', 0.03], ['ukmap', 0.32]], // the line drawing turns into a satellite picture of the UK
+  ukTexture:   [['ukmap', 0.03], ['ukmap', 0.32]], // the line drawing turns into a satellite picture of the UK,
+                                                   // and the section 2 headline fades in with it (it stays
+                                                   // until section 3 scrolls in)
   ukNations:   [['ukmap', 0.31], ['ukmap', 0.38]], // then the borders between England, Scotland and Wales fade in…
   ukSeats:     [['ukmap', 0.36], ['ukmap', 0.46]], // …then the 650 constituencies
                                                    // ukmap 0.46 → 0.62: hold on the whole UK
@@ -165,5 +165,6 @@ export const HOTSPOTS = {
 
 export const DATA = {
   world: 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json',
-  ukDetailed: 'data/uk-10m.json',   // Natural Earth 1:10m UK outline, used once zoomed in
+  ukDetailed: 'data/uk-10m.json',   // Natural Earth 1:10m UK outline, used once zoomed in…
+  ukWestEdge: -8.3,                 // …without islands wholly west of this longitude (St Kilda's specks, Rockall)
 };

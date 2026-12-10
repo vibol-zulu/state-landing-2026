@@ -25,11 +25,11 @@ export async function loadGeo() {
 
   const countries = world.objects.countries;
   const feature = (id) => topojson.feature(world, countries.geometries.find((g) => g.id === id));
-  const ukLow = feature(UK_ID);
+  const ukLow = trimWest(feature(UK_ID));
 
   return {
     ukLow,
-    ukHigh: ukDetailed || ukLow,
+    ukHigh: ukDetailed ? trimWest(ukDetailed) : ukLow,
     hotspots: Object.keys(HOTSPOTS).map(feature),   // full detail, for hit testing + hover
     lods: buildLods(world),
   };
@@ -77,6 +77,15 @@ function buildLods(world) {
   }));
   lods.push({ maxScale: Infinity, ...make(world) });
   return lods;
+}
+
+// The UK without the specks far out to the west (DATA.ukWestEdge), which
+// just look like mistakes on the map.
+function trimWest(f) {
+  const g = f.geometry;
+  if (g?.type !== 'MultiPolygon') return f;
+  const coordinates = g.coordinates.filter((poly) => poly[0].some(([x]) => x > DATA.ukWestEdge));
+  return { ...f, geometry: { ...g, coordinates } };
 }
 
 // Split a geometry into parts, each with a centre and radius for culling.
