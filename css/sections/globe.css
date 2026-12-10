@@ -11,11 +11,9 @@
   display: block;
   width: 100%;
   height: 100%;
-  /* Touch: vertical swipes scroll the page, horizontal swipes turn the globe. */
+  /* Touch (phones too): vertical swipes scroll the page, horizontal swipes turn the globe. */
   touch-action: pan-y;
 }
-/* Phones: the globe is not interactive (CONFIG.interactiveAbove), so touches behave as normal. */
-@media (max-width: 600px) { .globe-canvas { touch-action: auto; } }
 .globe-canvas.grab { cursor: grab; }
 .globe-canvas.grabbing { cursor: grabbing; }
 .globe-canvas.hover { cursor: pointer; }

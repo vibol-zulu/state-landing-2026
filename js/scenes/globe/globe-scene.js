@@ -62,7 +62,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
   const graticule = d3.geoGraticule10();
   const sphere = { type: 'Sphere' };
   const reduceMotion = prefersReducedMotion();
-  const phone = matchMedia(`(max-width: ${CONFIG.interactiveAbove}px)`);   // phones: the globe is not interactive
+  const phone = matchMedia(`(max-width: ${CONFIG.interactiveAbove}px)`);   // phones
   const TIMELINE_NARROW = { ...TIMELINE_WIDE, ...TIMELINE_PHONE };
   let TIMELINE = TIMELINE_WIDE;   // the timings in use: set in resize()
 
@@ -156,7 +156,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     if (!geo) return;
     const past = (point) => scroll.y >= scroll.at(...point);
 
-    interactive = !phone.matches && !past(TIMELINE.buffer) && !scroll.autoTag;
+    interactive = !past(TIMELINE.buffer) && !scroll.autoTag;
 
     // Idle spin + drag inertia. Spin keeps going through most of the buffer,
     // then eases to a stop just before the turn to the UK begins.
@@ -339,11 +339,10 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
       ctx.beginPath(); path(visible(lod.land, 'MultiPolygon', 0.5)); ctx.fill();
 
       // Default tint on the countries that have hover states. Fades out with the globe.
-      // Phones have no hover states, so only the UK (where the globe is heading) is tinted.
       // (France: the other countries' tint, the UK's included, fades out as the fly-in starts.)
       ctx.globalAlpha = globeAlpha * (CONFIG.othersFade ? 1 - Math.min(1, zoomIn / CONFIG.othersFade) : 1);
       ctx.fillStyle = cssVar(CONFIG.colours.hotspot);
-      if (!phone.matches) { ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.fill(); }
+      ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.fill();
       ctx.globalAlpha = globeAlpha;
       ctx.beginPath(); path(ukShape); ctx.fill();
     }

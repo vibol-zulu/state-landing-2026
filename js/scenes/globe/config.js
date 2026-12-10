@@ -158,10 +158,9 @@ export const CONFIG = {
   },
 
   // Interaction
-  interactiveAbove: 600,    // screens this wide or narrower (phones): no drag, hover or tap. The globe
-                            // still spins by itself and still zooms to the UK as you scroll (px)
-                            // The same width switches to TIMELINE_PHONE (keep in step with the
-                            // 600px phone rules in css/sections/globe.css)
+  interactiveAbove: 600,    // screens this wide or narrower are phones (px): they use TIMELINE_PHONE
+                            // and the phone layouts (keep in step with the 600px phone rules in
+                            // css/sections/globe.css). The globe can be turned and tapped there too.
   dragInertia: 0.94,        // how long the globe keeps turning after a flick (0–1)
   maxTilt: 70,              // furthest you can tilt towards a pole (degrees)
   maxFlick: 360,            // fastest spin a flick can give (degrees per second)
