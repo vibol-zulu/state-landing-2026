@@ -216,7 +216,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const room = phone.matches ? z : 0;
     if (room > 0) {
       const fitW = width - LAYERS.labelGapPhone - LAYERS.rightSpacePhone - (labelEls[0]?.offsetWidth ?? 0) - CONFIG.layers.leftPhone;
-      scale = lerp(scale, Math.min(scale, fitW / ukUnitW), room);
+      scale = lerp(scale, Math.min(scale, fitW / ukUnitW) * CONFIG.layers.sizePhone, room);
       cx = lerp(cx, CONFIG.layers.leftPhone + (ukUnitW * scale) / 2, room);
     }
     // Centre of the screen, until the UK gets too tall to fit. From then on it
