@@ -60,11 +60,11 @@ export const CONFIG = {
       text: 'Placeholder subtext. A sentence or two about this layer goes here.' },
   ],
 
-  // Satellite picture on the ground layer: off for now (the ground layer uses
-  // the warm colours below). The picture itself is set in
-  // js/scenes/globe/config.js (texture); this is only how sharp it is redrawn.
-  // Skipped on weak connections.
-  satellite: false,
+  // Satellite picture on the ground layer (the same one as section 2; on weak
+  // connections the ground layer uses the warm colours below instead). The
+  // picture itself is set in js/scenes/globe/config.js (texture); this is only
+  // how sharp it is redrawn.
+  satellite: true,
   textureHeight: 1400,          // px tall…
   textureHeightPhone: 1000,     // …on phones
 
