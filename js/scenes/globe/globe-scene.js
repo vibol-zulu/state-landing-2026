@@ -216,8 +216,13 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const room = phone.matches ? z : 0;
     if (room > 0) {
       const fitW = width - LAYERS.labelGapPhone - LAYERS.rightSpacePhone - (labelEls[0]?.offsetWidth ?? 0) - CONFIG.layers.leftPhone;
-      scale = lerp(scale, Math.min(scale, fitW / ukUnitW) * CONFIG.layers.sizePhone, room);
-      cx = lerp(cx, CONFIG.layers.leftPhone + CONFIG.layers.shiftPhone + (ukUnitW * scale) / 2, room);
+      // (…but never so wide that the names would have to move onto the map:
+      // narrow phones shrink it to keep the space in front of them)
+      const L = CONFIG.layers;
+      const labelW = Math.max(0, ...labelEls.map((el) => el.offsetWidth));
+      const maxW = width - LAYERS.rightSpacePhone - labelW - LAYERS.labelGapPhone - L.labelPadPhone - L.leftPhone - L.shiftPhone;
+      scale = lerp(scale, Math.min(Math.min(scale, fitW / ukUnitW) * L.sizePhone, maxW / ukUnitW), room);
+      cx = lerp(cx, L.leftPhone + L.shiftPhone + (ukUnitW * scale) / 2, room);
     }
     // Centre of the screen, until the UK gets too tall to fit. From then on it
     // grows upwards, so its south coast stays in view and the top runs off.
@@ -467,7 +472,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const ey = (pe ? tilt.point(pe[0], pe[1])[1] : 0) - (phone.matches ? CONFIG.layers.labelLiftPhone : CONFIG.layers.labelLift);
     const P = phone.matches;
     const right = width - (P ? LAYERS.rightSpacePhone : LAYERS.rightSpace);
-    const gapX = P ? LAYERS.labelGapPhone : LAYERS.labelGap;
+    const gapX = P ? LAYERS.labelGapPhone + CONFIG.layers.labelPadPhone : LAYERS.labelGap;
     const pi = STACK.indexOf('people');
     labelEls.forEach((el, i) => {
       const id = STACK[i];
