@@ -25,8 +25,9 @@ export const TIMELINE = {
   zoom:        [['globe', 0.56], ['ukmap', 0.24]], // fly in from the whole globe to the UK
   ukTilt:      [['globe', 0.45], ['ukmap', 0.30]], // the globe starts leaning back halfway through section 1 and
                                                    // carries on as it lands on the UK (CONFIG.ukTilt)
-  push:        [['ukmap', 0.12], ['video', 0.00]], // slow push into the UK that never stops: runs through
-                                                   // section 2 and on while section 3 scrolls in
+  push:        [['ukmap', 0.24], ['video', 0.00]], // slow push into the UK from the moment it lands: in to
+                                                   // the stack as its layers build, and on while section 3
+                                                   // scrolls in (it never zooms back out)
 
   // Section 2 — the UK map on its own
   fade:        [['ukmap', 0.10], ['ukmap', 0.36]], // fade out everything except the UK
@@ -52,7 +53,7 @@ export const TIMELINE = {
 // in css/sections/globe.css), and these timings replace the ones above.
 export const TIMELINE_PHONE = {
   zoom:        [['globe', 0.56], ['ukmap', 0.20]],
-  push:        [['ukmap', 0.04], ['video', 0.00]],
+  push:        [['ukmap', 0.20], ['video', 0.00]],
   fade:        [['ukmap', 0.06], ['ukmap', 0.35]],
   ukFill:      [['ukmap', 0.12], ['ukmap', 0.42]],
   caption:     [['ukmap', 0.12], ['ukmap', 0.31]],
@@ -69,10 +70,7 @@ export const CONFIG = {
                             // and shrinks if needed to keep at least this much clear space from each (px)
   ukFit: 2.0,               // UK height/width as a share of the screen at the very end of the push in
                             // (over 1 = bigger than the screen; higher = stronger zoom)
-  ukLook: 1.6,              // section 2: it lands this many times closer, then eases back out as the first
-                            // layer rises (so the stack fits)…
-  ukLookPhone: 1,           // …on phones (it already fills the screen there)
-  ukArrive: 0.36,           // UK size when the fly-in ends, as a share of that final size
+  ukArrive: 0.45,           // UK size when the fly-in ends, as a share of that final size
   ukCloser: 2.8,            // section 2 ends with a closer look: the map zooms in this many times more…
   ukCloseAt: 0.67,          // …growing from this point on the screen (share of its height from the top:
                             // 0.67 = the bottom third), which stays put
@@ -123,8 +121,9 @@ export const CONFIG = {
   // uk-layers.js; timing: `lift` above). Their look, gaps and names come
   // from section 5's settings.
   layers: {
-    raise: 0.18,                      // desktop: as the layers rise the whole stack moves up this much (share of
-                                      // the screen height), off the bottom of the screen
+    raise: 0.18,                      // desktop: the UK lands this much higher than it would (share of the
+                                      // screen height), where the stack builds, off the bottom of the screen…
+    left: 0.06,                       // …and this much to the left (share of the screen width)
     dotsShift: 0.05,                  // Citizen Voices: how far the decision makers' dots slide right as they
     dotsShiftPhone: 0.03,             //   fade (share of the screen width; phones)…
     bigDot: 12,                       // …and the size of the red dot that comes in by their name (px)…

@@ -44,6 +44,7 @@ export function createUkTexture({ src, bounds, rotate, shape, height, brightness
   // Draw the picture, clipped to the UK outline, where `projection` puts it,
   // leaned back by `tilt` (see tilt.js). Only lines up once the globe has
   // finished turning to face the UK. `screenH` is the screen height (px).
+  let flat = null;   // the tilted strips are drawn here first (see below)
   function draw(ctx, projection, tilt, tracePath, alpha, screenH) {
     if (!pic || alpha <= 0.001) return;
     const s = projection.scale();
@@ -61,6 +62,19 @@ export function createUkTexture({ src, bounds, rotate, shape, height, brightness
     } else {
       // Tilted: level strips a few px tall, top to bottom of the screen. Each
       // one shows the rows of the picture that land there, shrunk to fit.
+      // They overlap a little (no hairline gaps), so they're drawn solid on a
+      // canvas of their own first, then laid down see-through in one go
+      // (drawn see-through one by one, each overlap would show as a dark line).
+      const C = ctx.canvas;
+      if (!flat || flat.width !== C.width || flat.height !== C.height) {
+        flat = flat ?? document.createElement('canvas');
+        flat.width = C.width; flat.height = C.height;
+      }
+      const f = flat.getContext('2d');
+      f.setTransform(1, 0, 0, 1, 0, 0);
+      f.clearRect(0, 0, flat.width, flat.height);
+      f.setTransform(ctx.getTransform());
+      f.imageSmoothingQuality = 'high';
       const toSrc = pic.height / h;
       const top = Math.max(0, Math.floor(tilt.rowY(y)));
       const bottom = Math.min(screenH, Math.ceil(tilt.rowY(y + h)));
@@ -71,8 +85,10 @@ export function createUkTexture({ src, bounds, rotate, shape, height, brightness
         if (sy2 <= sy1) continue;
         const k = tilt.scaleAt((y1 + y2) / 2);
         const [sx] = tilt.point(x, (y1 + y2) / 2);
-        ctx.drawImage(pic, 0, sy1, pic.width, sy2 - sy1, sx, Y, w * k, STRIP + 0.5);   // + 0.5: no hairline gaps
+        f.drawImage(pic, 0, sy1, pic.width, sy2 - sy1, sx, Y, w * k, STRIP + 0.5);   // + 0.5: no hairline gaps
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);   // (the clip stays where it was set)
+      ctx.drawImage(flat, 0, 0);
     }
     ctx.restore();
   }

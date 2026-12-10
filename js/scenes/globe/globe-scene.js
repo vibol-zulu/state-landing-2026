@@ -149,7 +149,8 @@ export function createGlobeScene({ root, scroll, toast }) {
     // Section 2: once landed, section 5's layers rise out of the map one by
     // one into a stack (uk-layers.js).
     const lifts = STACK.map((id, i) => (i === 0 ? 1 : r >= 1 ? easeInOut(scroll.between(...TIMELINE.lift[id])) : 0));
-    stack = ukLayers ? ukLayers.state(lifts, height * (phone.matches ? LAYERS.gapPhone : LAYERS.gap)) : null;
+    const gap = height * (phone.matches ? LAYERS.gapPhone : LAYERS.gap);   // between layers (px)
+    stack = ukLayers ? ukLayers.state(lifts, gap) : null;
     const stackTop = stack ? stack.heights[stack.heights.length - 1] : 0;   // how high the top layer is (px)
 
     // Rotation: from wherever the globe is to the UK, the shortest way round.
@@ -172,19 +173,17 @@ export function createGlobeScene({ root, scroll, toast }) {
       }
     }
     let scale = globeScale * Math.pow(landScale / globeScale, z) * Math.pow(endScale / landScale, push);
-    // It lands closer in on the UK, then pulls back out as the first layer
-    // rises, to make room for the stack.
-    scale *= Math.pow(phone.matches ? CONFIG.ukLookPhone : CONFIG.ukLook, z * (1 - lifts[1]));
     // Closer look at the end of section 2: it grows from a point a third of
     // the way up the screen (that point stays put). Not once section 5's
     // layers are up: it would push the stack and its names off the screen.
     const close = easeInOut(scroll.between(...TIMELINE.ukClose)) * (1 - lifts[1]);
     const k = Math.pow(CONFIG.ukCloser, close);
-    // Phones: the map fills the screen, so as the first layer rises it shrinks
-    // to leave a column for the layer names on the right, and moves left (as
-    // in section 5).
-    let cx = width / 2;
-    const room = phone.matches ? lifts[1] : 0;
+    // Desktop: it lands a little left of centre, where the stack builds.
+    // Phones: it lands small enough to leave a column for the layer names on
+    // the right, and to the left (as in section 5).
+    const left = phone.matches ? 0 : width * CONFIG.layers.left * z;
+    let cx = width / 2 - left;
+    const room = phone.matches ? z : 0;
     if (room > 0) {
       const fitW = width - LAYERS.labelGapPhone - LAYERS.rightSpacePhone - (labelEls[0]?.offsetWidth ?? 0) - CONFIG.layers.leftPhone;
       scale = lerp(scale, Math.min(scale, fitW / ukUnitW), room);
@@ -194,10 +193,12 @@ export function createGlobeScene({ root, scroll, toast }) {
     // grows upwards, so its south coast stays in view and the top runs off.
     const cy0 = Math.min(lerp(homeY, height / 2, z), height * (1 - CONFIG.ukBottomGap) - (ukUnitH * scale) / 2);
     const ay = height * CONFIG.ukCloseAt;
-    // (phones: down by half the stack's height, so the whole stack stays centred)
-    // (desktop: the whole stack moves up a little as it rises, off the bottom of the screen)
-    const raise = phone.matches ? 0 : height * CONFIG.layers.raise * lifts[1];
-    const cy = ay + (cy0 - ay) * k + (stackTop / 2) * room - raise;
+    // (desktop: …and a little higher, off the bottom of the screen)
+    const raise = phone.matches ? 0 : height * CONFIG.layers.raise * z;
+    // (phones: down by half the finished stack's height, so it's centred once
+    // built, and the map needn't move while it builds)
+    const fullTop = room > 0 && ukLayers ? ukLayers.state(STACK.map(() => 1), gap).heights.at(-1) : 0;
+    const cy = ay + (cy0 - ay) * k + (fullTop / 2) * room - raise;
     projection.rotate([lon, lat]).scale(scale * k).translate([cx, cy]);
 
     // Section 2: the map leans back, so the north runs off into the distance.
@@ -212,14 +213,14 @@ export function createGlobeScene({ root, scroll, toast }) {
     if (tiltIn > 0) {
       const dist = height * lerp(T.perspective, T.dive.perspective, dive);
       const base = height - raise;   // it leans about this line (the bottom of the screen, moved up with the stack)
-      tilt.set(0, dist, width / 2, base);
+      tilt.set(0, dist, width / 2 - left, base);
       const north = base - (cy - (ukUnitH * scale * k) / 2);   // UK's north edge: px up from that line
       // (and so the top of the stack does too, as its layers rise)
       const below = Math.max(1, base - (ukmapTitleEl.offsetTop + ukmapTitleEl.offsetHeight + height * CONFIG.ukHeadlineGap) - stackTop);
       const rad = Math.PI / 180;
       const fit = Math.min(T.max * rad, Math.max(T.min * rad, tilt.angleToFit(north, below)));
       const angle = Math.max(T.min * rad, fit - T.dive.angle * rad * dive);
-      tilt.set(angle * tiltIn, dist, width / 2, base);
+      tilt.set(angle * tiltIn, dist, width / 2 - left, base);
     }
 
     // UK card: follows the UK, fades as it turns away and as scrolling moves on.
