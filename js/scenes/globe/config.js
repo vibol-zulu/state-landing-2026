@@ -287,7 +287,7 @@ export const COUNTRIES = {
     westEdge: DATA.ukWestEdge,
     config: {},
   },
-  // France: "still mapping", so its decision makers' dots build up over time.
+  // France: "still mapping".
   // Outline: Natural Earth 1:10m. Satellite picture: NASA Blue Marble with
   // shaded relief (GIBS). Constituencies: data.gouv.fr (Licence Ouverte 2.0).
   '250': {
@@ -299,7 +299,7 @@ export const COUNTRIES = {
       ukFitW: 0.8,                    // at most this share of the screen wide at the very end (France is wide, the UK tall)
       ukHeadlineGap: 0.02,
       landed: ['ukmap', 0.73],        // a click stops while the dots are up (before they sink and Citizen
-                                      // Voices replaces them), so they build in view; TIMELINE.landed otherwise
+                                      // Voices replaces them); TIMELINE.landed otherwise
       texture: { src: 'media/fr/satellite.jpg', bounds: [-6, 41, 10, 51.6] },
       boundaries: { src: 'data/fr-constituencies.json' },   // 539 mainland circonscriptions, grouped by region
       layers: {
@@ -315,9 +315,10 @@ export const COUNTRIES = {
     groundLabel: 'Geography (France)',
     people: {
       count: 577,                     // one dot per deputy
-      // Still being mapped: once the layer has settled, the dots appear one by
-      // one, spreading out from these cities, until `cap` of them are in.
-      build: {
+      // The dots come in as the UK's do. (Rename `buildOff` to `build` to have
+      // them appear one by one instead, once the layer has settled, spreading
+      // out from these cities, until `cap` of them are in.)
+      buildOff: {
         cap: 1,                       // share of the dots that come in (1 = all of France)
         time: 5,                      // seconds to get there (slow at first, then faster, easing off at the end)
         settled: 0.98,                // starts once the layer has risen this far (0–1)
