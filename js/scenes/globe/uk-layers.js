@@ -44,7 +44,7 @@ const col = (v) => (v.startsWith('--') ? cssVar(v) : v);
 // `dotMax`: the dots grow with the map, up to this radius (px). `count`: how
 // many dots (default: section 5's). `build`: if given, the dots build up over
 // time instead of all being there (see COUNTRIES in config.js).
-export function createUkLayers({ shape, rotate, dotMax, count = LAYERS.people.count, build = null, legalSlice = null, legalOutline = null, landFade = 0.5, baseDim = 0.3, mapLines = null, lastMap = 1, squareStart = 1, squareEnd = 1, squareMore = 1, slice = null }) {
+export function createUkLayers({ shape, rotate, dotMax, count = LAYERS.people.count, build = null, legalSlice = null, legalOutline = null, landFade = 0.5, baseDim = 0.3, mapLines = null, lastMap = 1, squareStart = 1, squareEnd = 1, squareMore = 1, slice = null, squareDepth = null }) {
   const proj = d3.geoOrthographic().rotate(rotate).scale(1).translate([0, 0]);
   const { dots, spacing } = makeDots(shape, proj, count);
   // Still being mapped: the dots come in one by one, spreading out from a
@@ -314,7 +314,8 @@ export function createUkLayers({ shape, rotate, dotMax, count = LAYERS.people.co
       let top = Infinity, bottom = -Infinity;   // the map's north and south on screen (for the depth)
       for (const p of rings) for (const [, y] of p) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = col(C.voices);
+      const pink = col(C.voices), pale = squareDepth ? col(squareDepth.paleTo) : pink;
+      ctx.fillStyle = pink;
       for (let q = 0; q < count; q++) {
         const tt = t / (V.periodMin + (V.periodMax - V.periodMin) * rand(q, 0.5)) + rand(q, 1.5);
         const loop = Math.floor(tt), u = tt - loop;
@@ -334,7 +335,13 @@ export function createUkLayers({ shape, rotate, dotMax, count = LAYERS.people.co
         const sz = size * (V.far + (V.near - V.far) * near) * lerp(squareStart, squareEnd, u);
         // (fadeIn false: starts at full strength and only fades out)
         const life = V.fadeIn ? Math.sin(Math.PI * u) : Math.cos((Math.PI / 2) * u);
-        ctx.globalAlpha = a * life;
+        // (depth: further north, fainter and paler; `squareDepth`)
+        let depth = 1;
+        if (squareDepth) {
+          depth = lerp(squareDepth.alpha, 1, near);
+          ctx.fillStyle = mix(pink, pale, squareDepth.pale * (1 - near));
+        }
+        ctx.globalAlpha = a * life * depth;
         ctx.fillRect(x - sz / 2, y - base - u * travel - sz / 2, sz, sz);
       }
     }

@@ -172,6 +172,11 @@ export const CONFIG = {
     squareMore: 2,                    // Citizen Voices: this many times as many pink squares as section 5 has…
     squareStart: 1,                   // …each grows from this many times section 5's square size…
     squareEnd: 1,                     // …to this many times it as it rises (and fades out; both 1: one size)…
+    squareDepth: {                    // …and, for depth, fainter and paler the further north they are:
+      alpha: 0.35,                    // strength in the far north (× their strength in the far south)
+      pale: 0.5,                      // how far their colour turns towards `paleTo` in the far north (0–1)
+      paleTo: '--pink-tint',
+    },
     lastMap: 0.85,
     slice: {                  // the landed layers build up into a stack of thin slices (null: each lands on the base)
       gap: 1.75,              // how far apart they sit (px)

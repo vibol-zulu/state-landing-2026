@@ -156,7 +156,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
         count: C.people?.count, build: C.people?.build, legalSlice: CONFIG.layers.legalSlice, legalOutline: CONFIG.layers.legalOutline,
         landFade: CONFIG.layers.landFade, baseDim: CONFIG.layers.baseDim, mapLines: CONFIG.layers.mapLines,
         lastMap: CONFIG.layers.lastMap, squareStart: CONFIG.layers.squareStart, squareEnd: CONFIG.layers.squareEnd,
-        squareMore: CONFIG.layers.squareMore, slice: CONFIG.layers.slice });
+        squareMore: CONFIG.layers.squareMore, slice: CONFIG.layers.slice, squareDepth: CONFIG.layers.squareDepth });
       // Satellite picture and boundary lines for inside the UK, unless the connection is weak.
       const c = navigator.connection;
       const T = CONFIG.texture;
