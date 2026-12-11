@@ -12,12 +12,18 @@
 // goes). The bottom layer and its label are there from the start.
 export const TIMELINE = {
   lift: {
-    boundaries: [['map-layers', 0.027], ['map-layers', 0.162]],
-    legal:      [['map-layers', 0.199], ['map-layers', 0.334]],
+    boundaries: [['map-layers', 0.027], ['map-layers', 0.105]],
+    legal:      [['map-layers', 0.199], ['map-layers', 0.277]],
     people:     [['map-layers', 0.370], ['map-layers', 0.515]],
     voices:     [['map-layers', 0.551], ['map-layers', 0.678]],
     collective: [['map-layers', 0.714], ['map-layers', 0.789]],   // shorter: half a screen
     bridge:     [['map-layers', 0.826], ['map-layers', 0.954]],
+  },
+  // With `slice` (below): when each of these sinks back down into the stack
+  // of thin slices, after holding at the top.
+  sink: {
+    boundaries: [['map-layers', 0.135], ['map-layers', 0.19]],
+    legal:      [['map-layers', 0.307], ['map-layers', 0.362]],
   },
   // then: hold with the layers apart until section 6 scrolls in
 };
@@ -32,8 +38,8 @@ export const CONFIG = {
   // `hidden: true` leaves a layer out (and its label) for now.
   //   ground      the satellite picture of the UK (the same one as section 2)
   //   boundaries  how the UK is governed: nation borders + 650 constituencies
-  //   legal       Legal & Knowledge: a light blue see-through slab, extruded
-  //               from the boundaries layer (see `colours.legal`)
+  //   legal       Legal & Knowledge: a light blue see-through sheet with a
+  //               blue outline (see `colours.legal`)
   //   people      who decides: a dot matrix in the shape of the UK, one dot per
   //               MP (see `people` below)
   //   voices      Citizen Voices: the dots slide left and fade out, a big
@@ -84,14 +90,17 @@ export const CONFIG = {
       lines: '#F7F3EE',         // lines between the nations
       lineWidth: 1.6,           // (px)
     },
-    // The Legal & Knowledge layer: a light blue slab extruded from the
-    // boundaries layer (its bottom sits on it), like a see-through container.
-    // No outlines. Drawn solid, then laid down at `opacity`.
+    // The Legal & Knowledge layer: a flat light blue sheet with a blue
+    // outline, as in section 2 (or, with `slice` null, a slab extruded from
+    // the boundaries layer, like a see-through container). Drawn solid, then
+    // laid down at `opacity`.
     legal: {
       fill: '#DCEAF6',          // top
       edge: '#B9D2E8',          // sides
       minIsland: 6,             // islands narrower than this (px) get no sides
       opacity: 0.5,
+      slice: 0,                 // a slice this thick (px; 0 = flat, no sides), as in section 2 (null = the slab)…
+      outline: '--blue',        // …with an outline in this colour (null = none)
     },
     outline: '--line',          // UK outline on each layer…
     faded: '--grey-500',        // …and the softer grey its lines turn as the next layer rises out of it
@@ -115,6 +124,25 @@ export const CONFIG = {
   gapMax: 0.12,                 //   grow to fill it, up to this…
   gapMaxPhone: 0.1,             //   …on phones
   fadeIn: 0.3,                  // a layer is fully shown once it has risen this share of the gap
+  // The first layers build up into a stack of thin slices, as in section 2:
+  // each rises, holds, then sinks back down (TIMELINE.sink), landing a
+  // little above the last; the ones underneath stay as thin grey edges and
+  // their maps go. (null: they lift apart and stay apart.)
+  slice: {
+    count: 3,                   // how many of the bottom layers (ground, boundaries, legal)
+    gap: 1.75,                  // how far apart they sit (px)…
+    gapPhone: 1.5,              // …on phones
+    thick: 1,                   // each one's edge (px)
+    colour: '#BFB9B0',
+    labelPad: 10,               // their names stack up beside them, this far apart (px)…
+    labelPadPhone: 7,
+    clear: 55,                  // …and each layer rises at least this far above the stack of names (px)…
+    clearPhone: 30,
+  },
+  // A pink dashed level line from the map to the name of the layer that's
+  // in play, drawn out as it comes in and back as it goes (the first
+  // `count` layers only). null: no lines.
+  labelLine: { count: 4, colour: '--pink-bright', width: 1, dash: [3, 3], gap: 6, padPhone: 12 },
   dimBelow: 0.85,               // a layer fades by this much as the next one rises out of it (0 = not at all, 1 = gone)
   dimUnderPeople: 0.6,         // as the decision makers layer rises, the layers under it fade by this much more
   fit: 0.5,                     // the stack is at most this share of the screen wide (wide screens)…

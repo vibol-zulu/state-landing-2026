@@ -163,6 +163,14 @@ export function createMapLayersScene({ root, scroll }) {
     layers.forEach((l, i) => {
       if (i === 0) return;
       const [[, a], [, b]] = TIMELINE.lift[l.id];
+      // (partway through sinking into the stack: on down, or back up)
+      const sk = CONFIG.slice && TIMELINE.sink?.[l.id];
+      if (sk && p > sk[0][1] && p < sk[1][1]) {
+        const [c, d] = [sk[0][1], sk[1][1]];
+        const to = (p - c) / (d - c) >= SN.threshold ? d + 0.002 : stops[i];
+        scroll.scrollTo(scroll.at('map-layers', to), SN.duration * Math.min(1, Math.abs(to - p) / (d - c) + 0.3), 'snap');
+        return;
+      }
       if (p <= a || p >= b) return;
       const to = (p - a) / (b - a) >= SN.threshold ? stops[i] : stops[i - 1];
       const duration = SN.duration * Math.min(1, Math.abs(to - p) / (b - a) + 0.3);
@@ -398,9 +406,10 @@ export function createMapLayersScene({ root, scroll }) {
         ...C.ground, edge: col(C.ground.edge), lines: col(C.ground.lines),
         nations: Object.fromEntries(Object.entries(C.ground.nations).map(([k, v]) => [k, col(v)])),
       },
-      legal: { ...C.legal, fill: col(C.legal.fill), edge: col(C.legal.edge) },
+      legal: { ...C.legal, fill: col(C.legal.fill), edge: col(C.legal.edge), outline: C.legal.outline && col(C.legal.outline) },
       slab: col(C.slab), sheet: col(C.sheet), outline: col(C.outline), borders: col(C.borders), faded: col(C.faded),
       seats: col(C.seats), voices: col(C.voices), shadow: C.shadow,
+      slice: CONFIG.slice && col(CONFIG.slice.colour), labelLine: CONFIG.labelLine && col(CONFIG.labelLine.colour),
       people: Object.fromEntries(Object.entries(C.people).map(([k, v]) => [k, col(v)])),
       shades: Object.fromEntries(Object.entries(CONFIG.collective.shades).map(([k, v]) => [k, col(v.colour)])),
       bridged: Object.fromEntries(Object.entries(CONFIG.collective.shades).map(([k, v]) => [k, col(v.bridged?.colour ?? v.colour)])),
@@ -422,11 +431,18 @@ export function createMapLayersScene({ root, scroll }) {
     const n = layers.length;
     // How far each layer has lifted off the one below (the bottom one: always).
     const lifts = layers.map((l, i) => (i === 0 ? 1 : easeInOut(scroll.between(...TIMELINE.lift[l.id]))));
+    // The thin slice stack (CONFIG.slice): the first `count` layers, and how
+    // far each has sunk back down into it (0–1).
+    const SL = CONFIG.slice;
+    const stackN = SL ? Math.min(SL.count, n) : 0;
+    const sinks = layers.map((l, i) => (i < stackN && TIMELINE.sink?.[l.id] ? easeInOut(scroll.between(...TIMELINE.sink[l.id])) : 0));
+    // (how far each has landed, over the end of its sink)
+    const landed = sinks.map((s) => easeInOut(clamp01((s - 0.5) / 0.5)));
     // Citizen Voices, and how far it has come in. While it is in, its squares
     // move all the time, so every frame is drawn.
     const vi = layers.findIndex((l) => l.id === 'voices');
     const voicesUp = vi > 0 ? lifts[vi] : 0;
-    const key = lifts.map((l) => l.toFixed(4)).join() + width + 'x' + height + !!texture?.ready + hovered
+    const key = lifts.map((l) => l.toFixed(4)).join() + sinks.map((l) => l.toFixed(4)).join() + width + 'x' + height + !!texture?.ready + hovered
       + (voicesUp > 0 ? now : '');
     if (key === drawn) return;
     drawn = key;
@@ -455,7 +471,8 @@ export function createMapLayersScene({ root, scroll }) {
     // (not the decision makers' label: it moves away, and it's the longest)
     const labelW = Math.max(0, ...labelEls.filter((el, i) => !el.hidden && i !== pi).map((el) => el.offsetWidth));
     const left = P ? 6 : 24;
-    const labelGap = P ? CONFIG.labelGapPhone : CONFIG.labelGap;
+    const LL = CONFIG.labelLine;
+    const labelGap = P ? CONFIG.labelGapPhone + (LL?.padPhone ?? 0) : CONFIG.labelGap;
     const right = width - (P ? CONFIG.rightSpacePhone : CONFIG.rightSpace) - labelW - labelGap;
     // Size: as big as fits across (fit, and room for the labels) and down
     // (fitHeight, with all the gaps open). units → px.
@@ -466,6 +483,16 @@ export function createMapLayersScene({ root, scroll }) {
     const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
     let mapRise = 0;
     for (let i = 1; i < n && ['ground', 'boundaries', 'legal'].includes(layers[i].id); i++) mapRise += rise(i);
+    // (with the slice stack: only one of its layers is up at a time, on a
+    // stack `off` px tall; the layers above rise from the top of it)
+    const sg = SL ? (P ? SL.gapPhone : SL.gap) : 0;
+    const off = SL ? sg * (stackN - 1) : 0;
+    if (SL) {
+      mapRise = 0;
+      for (let i = 1; i < stackN; i++) mapRise = Math.max(mapRise, rise(i));
+      totalRise = 0;
+      for (let i = stackN; i < n; i++) totalRise += rise(i);
+    }
     // (on phones: the space between the top bar and the headlines, less
     // room just above the headlines for the decision makers' label and some
     // of their picture (the rest overlaps the bottom map); elsewhere:
@@ -481,15 +508,15 @@ export function createMapLayersScene({ root, scroll }) {
     const S = Math.min(
       (width * (P ? CONFIG.fitPhone : CONFIG.fit)) / bw,
       (right - left) / bw,
-      (avail - gap * mapRise) / (k * bh),
-      (avail - gap * totalRise) / (k * (box.y1 - edge.y)),
+      (avail - off - gap * mapRise) / (k * bh),
+      (avail - off - gap * totalRise) / (k * (box.y1 - edge.y)),
     );
     // When the width sets the size (wide screens), there's height to spare:
     // the gaps grow to fill it, up to gapMax.
     if (totalRise > 0) {
       const room = Math.min(
-        mapRise > 0 ? (avail - S * k * bh) / mapRise : Infinity,
-        (avail - S * k * (box.y1 - edge.y)) / totalRise,
+        mapRise > 0 ? (avail - off - S * k * bh) / mapRise : Infinity,
+        (avail - off - S * k * (box.y1 - edge.y)) / totalRise,
       );
       gap = Math.max(gap, Math.min(room, height * (P ? CONFIG.gapMaxPhone : CONFIG.gapMax)));
     }
@@ -503,9 +530,35 @@ export function createMapLayersScene({ root, scroll }) {
     // of the one below it: it starts on top of it and lifts by up to `gap`.
     const heights = [0];
     for (let i = 1; i < n; i++) heights.push(heights[i - 1] + gap * rise(i) * lifts[i]);
+    // With the slice stack: its layers' names stack up beside it (`stackOff`:
+    // how far each name's slot is above the bottom one, px). Each of its
+    // layers rests a little above the last, rises at least far enough for
+    // its name to clear the stack of names, then sinks back. The layer above
+    // the stack rises from its top, and at least above all their names.
+    const stackOff = [0];
+    const nameH = (i) => labelEls[i]?.offsetHeight ?? 0;
+    const pad = SL ? (P ? SL.labelPadPhone : SL.labelPad) : 0;
+    for (let i = 1; i <= stackN && i < n; i++) stackOff.push(stackOff[i - 1] + nameH(i - 1) / 2 + pad + nameH(i) / 2);
+    if (SL) {
+      const clear = P ? SL.clearPhone : SL.clear;
+      for (let i = 1; i < n; i++) {
+        if (i < stackN) {
+          const up = Math.max(gap * rise(i), stackOff[i] + clear - sg * i);
+          heights[i] = sg * i + up * lifts[i] * (1 - sinks[i]);
+        } else if (i === stackN) {
+          heights[i] = off + Math.max(gap * rise(i), stackOff[i] - off) * lifts[i];
+        } else heights[i] = heights[i - 1] + gap * rise(i) * lifts[i];
+      }
+    }
+    // (where each slice's edge sits; for Citizen Voices layer 2's map comes
+    // back on top of the stack, where the layers above rise from)
+    const bandH = [...heights];
+    const bndI = layers.findIndex((l) => l.id === 'boundaries');
+    if (SL && voicesUp > 0 && bndI > 0 && bndI < stackN) heights[bndI] = off;
+    const lineY = [];   // where each name's dashed line goes (its middle, px)
     // The bottom layer stays put: placed so what's drawn is centred (at
     // centreY) once all the layers are up.
-    const top = Math.min(S * k * box.y0 - gap * mapRise, S * k * edge.y - gap * totalRise);
+    const top = Math.min(S * k * box.y0 - off - gap * mapRise, S * k * edge.y - off - gap * totalRise);
     const base = (P ? (zoneTop + zoneBottom) / 2 : height * CONFIG.centreY) - (top + S * k * box.y1) / 2;
 
     ctx = main;
@@ -664,14 +717,53 @@ export function createMapLayersScene({ root, scroll }) {
       const soften = (colour) => mix(colour, colours.faded, next);
       // Fades in as it rises out of the layer below (the bottom layer is always there).
       // …and fades back as the next layer rises out of it.
-      const alpha = (i === 0 ? 1 : clamp01(lifts[i] / CONFIG.fadeIn)) * (1 - CONFIG.dimBelow * next)
+      // The slice stack: each layer's thin edge, where it rests (it stays
+      // when the layer's map goes), under the map.
+      if (i < stackN) {
+        const ba = i === 0 ? 1 : clamp01(lifts[i] / CONFIG.fadeIn);
+        if (ba > 0.001) {
+          const by = base - bandH[i];
+          const onBand = (dy) => ctx.setTransform(dpr * S * cs, dpr * S * k * sn, -dpr * S * sn, dpr * S * k * cs, dpr * cx, dpr * (by + dy));
+          ctx.save();
+          onBand(0);
+          ctx.beginPath();
+          ctx.rect(box.x0 - bw, box.y0 - bh, 3 * bw, 3 * bh);
+          for (const l of geo.outline) {
+            ctx.moveTo(l[0], l[1]);
+            for (let j = 2; j < l.length; j += 2) ctx.lineTo(l[j], l[j + 1]);
+            ctx.closePath();
+          }
+          ctx.clip('evenodd');   // (outside the UK)
+          onBand(SL.thick);
+          trace(geo.outline, true);
+          screen();
+          ctx.globalAlpha = ba;
+          ctx.fillStyle = colours.slice;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      // (with the slice stack, a layer's map goes as the next one lands on
+      // it; layer 2's comes back on top for Citizen Voices, and the top
+      // one of the stack goes then)
+      const covered = i >= stackN ? 0
+        : i === stackN - 1 ? (i > 0 && i !== bndI ? voicesUp : 0)
+        : landed[i + 1] * (i === bndI ? 1 - voicesUp : 1);
+      const alpha = (i === 0 ? 1 : clamp01(lifts[i] / CONFIG.fadeIn)) * (1 - CONFIG.dimBelow * next) * (1 - covered)
         // The layers under the decision makers fade back as they rise; layer 2
         // comes back up as Citizen Voices comes in.
         * (i < pi ? 1 - CONFIG.dimUnderPeople * peopleUp * (id === 'boundaries' ? 1 - voicesUp : 1) : 1)
         // (the Legal & Knowledge slab is drawn solid, then laid down see-through)
         * (id === 'legal' ? colours.legal.opacity : 1);
       if (alpha <= 0.001) {           // not out yet: nothing to draw, label hidden
-        if (labelEls[i]) labelEls[i].style.opacity = 0;
+        const el = labelEls[i];
+        // (a covered layer in the slice stack: its name stays in its slot)
+        if (el && i < stackN && covered > 0 && (i === 0 || lifts[i] > 0)) {
+          const ey = base + S * k * edge.y - stackOff[i];
+          lineY[i] = ey;
+          el.style.transform = `translate(${labelX.toFixed(1)}px, ${(ey - el.offsetHeight / 2).toFixed(1)}px)`;
+          el.style.opacity = 1;
+        } else if (el) el.style.opacity = 0;
         continue;
       }
       // Decision makers: a very thin line from each dot down to the layer
@@ -715,7 +807,7 @@ export function createMapLayersScene({ root, scroll }) {
       // The base layer is a thin slab: its edge shows below it. (Legal &
       // Knowledge: see below.)
       const G = colours.ground, L = colours.legal;
-      const thick = id === 'ground' ? G.thickness : 0;
+      const thick = id === 'ground' ? (SL ? SL.thick : G.thickness) : 0;
       ctx.save();
       const map = !noMap(layers[i]);  // the decision makers and Citizen Voices layers have no map
       for (let t = thick; map && id !== 'legal' && t >= 0; t--) {
@@ -729,18 +821,20 @@ export function createMapLayersScene({ root, scroll }) {
         } else {
           ctx.shadowColor = 'transparent';
         }
-        ctx.fillStyle = t > 0 ? soften(G.edge) : id === 'ground' ? colours.slab : colours.sheet;
+        ctx.fillStyle = t > 0 ? (SL ? colours.slice : soften(G.edge)) : id === 'ground' ? colours.slab : colours.sheet;
         ctx.fill();
       }
       ctx.restore();
 
-      // Legal & Knowledge: a light blue slab extruded from the layer below:
-      // its bottom sits on that layer, its top on this one, so it grows
-      // taller as the layer rises. No outlines. Each island's whole shape,
-      // sides and all, is one outline: its coast, with the stretches facing
-      // down the screen moved down to the bottom.
+      // Legal & Knowledge: a thin light blue slice, `legal.slice` px thick
+      // (0: flat), with an outline (`legal.outline`), as in section 2. Or,
+      // with `slice` null, a slab extruded from the layer below: its bottom
+      // sits on that layer, its top on this one, so it grows taller as the
+      // layer rises. Each island's whole shape, sides and all, is one
+      // outline: its coast, with the stretches facing down the screen moved
+      // down to the bottom.
       if (id === 'legal') {
-        const h = heights[i] - heights[i - 1];
+        const h = L.slice ?? heights[i] - heights[i - 1];
         const turn = (p) => { let s = 0; for (let j = 0; j < p.length; j++) { const [x0, y0] = p[j], [x1, y1] = p[(j + 1) % p.length]; s += x0 * y1 - x1 * y0; } return s; };
         screen();
         if (h > 0.5) {
@@ -768,6 +862,10 @@ export function createMapLayersScene({ root, scroll }) {
         screen();
         ctx.fillStyle = L.fill;
         ctx.fill();
+        if (L.outline) {
+          ctx.lineJoin = 'round';
+          stroke(geo.outline, true, L.outline, CONFIG.outlineWidth);
+        }
       }
 
       if (id === 'ground') {
@@ -971,7 +1069,11 @@ export function createMapLayersScene({ root, scroll }) {
       // height, once that label has moved off and the dots have gone.)
       const show = id === 'voices' ? after : i === 0 ? 1 : lifts[i];
       const ly = id === 'voices' && pi > 0 ? base - heights[pi] : cy;
-      const ey = ly + S * k * edge.y;
+      let ey = ly + S * k * edge.y;
+      // (the slice stack's names: each rides level with its layer while
+      // it's up, then settles into its slot in the stack of names)
+      if (i < stackN) ey = Math.min(base - bandH[i] + S * k * edge.y, base + S * k * edge.y - stackOff[i]);
+      lineY[i] = ey;
       const lx = labelX + (id === 'people' ? slide : 0);
       const el = labelEls[i];
       if (el && !el.hidden) {
@@ -1013,6 +1115,31 @@ export function createMapLayersScene({ root, scroll }) {
     }
     ctx.globalAlpha = 1;
     screen();
+
+    // The pink dashed lines: from the map's right edge, level, to the name of
+    // the layer in play, drawn out as it comes in and back as it goes. The
+    // bottom one goes as the next rises; those in the stack as they sink;
+    // the decision makers' as its name moves off.
+    if (LL) {
+      ctx.save();
+      ctx.strokeStyle = colours.labelLine;
+      ctx.lineWidth = LL.width;
+      ctx.lineCap = 'butt';
+      ctx.setLineDash(LL.dash);
+      const x0 = cx + S * box.x1 + LL.gap, x1 = labelX - LL.gap;
+      for (let i = 0; i < Math.min(LL.count, n); i++) {
+        const t = i === 0 ? 1 - (lifts[1] ?? 0)
+          : layers[i].id === 'people' ? lifts[i] * (1 - gather)
+          : lifts[i] * (1 - sinks[i]) * (i < stackN ? 1 : 1 - (lifts[i + 1] ?? 0));
+        if (t <= 0.001 || lineY[i] === undefined || x1 - x0 < 4) continue;
+        const y = Math.round(lineY[i]) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.lineTo(x0 + (x1 - x0) * t, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Citizen Voices: once the dots have gone and their label is in place,
     // the institution picture fades in just above the label.
