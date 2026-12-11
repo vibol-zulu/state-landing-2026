@@ -144,7 +144,8 @@ export const CONFIG = {
 
   // Colours (CSS variables from css/tokens.css)
   colours: {
-    land: '--bg',           // land fill (hides grid lines on land)
+    sea: '--blue-tint',     // the globe's sea (fades out with the globe on the way to the UK)
+    land: '--green-tint',   // land fill: countries that aren't pink (fades out with the globe)
     hotspot: '--pink-tint', // default fill on countries that have hover states
     hover: '--pink-deep',   // fill on a hovered country
     hoverStroke: '--grey-200', // outline on a hovered country

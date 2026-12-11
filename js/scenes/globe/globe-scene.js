@@ -334,14 +334,24 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     if (lod) {
       ctx.lineWidth = CONFIG.lineWidth;
 
+      // Sea
+      ctx.globalAlpha = globeAlpha;
+      ctx.fillStyle = cssVar(CONFIG.colours.sea);
+      ctx.beginPath(); path(sphere); ctx.fill();
+
       // Graticule (lat/long grid)
       ctx.globalAlpha = globeAlpha * CONFIG.gridOpacity;
       ctx.beginPath(); path(graticule); ctx.stroke();
 
-      // Fill all land with the background colour so grid lines only show over the sea.
+      // Fill all land with the background colour so grid lines only show over
+      // the sea, then with the land colour (which fades out with the globe).
+      const land = visible(lod.land, 'MultiPolygon', 0.5);
       ctx.globalAlpha = 1;
+      ctx.fillStyle = cssVar('--bg');
+      ctx.beginPath(); path(land); ctx.fill();
+      ctx.globalAlpha = globeAlpha;
       ctx.fillStyle = cssVar(CONFIG.colours.land);
-      ctx.beginPath(); path(visible(lod.land, 'MultiPolygon', 0.5)); ctx.fill();
+      ctx.beginPath(); path(land); ctx.fill();
 
       // Default tint on the countries that have hover states. Fades out with the globe.
       // The other countries' tint fades out as the fly-in starts (CONFIG.othersFade).

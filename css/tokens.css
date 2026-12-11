@@ -19,12 +19,14 @@
 }
 
 :root {
-  /* Colour primitives (14 base colours) */
+  /* Colour primitives (16 base colours) */
   --paper:       #F7F3EF;
   --surface:     #FCFAF6;
   --ink:         #1E1B17;
   --green:       #1E7A46;
+  --green-tint:  #E4ECDC;
   --blue:        #2D6A9F;
+  --blue-tint:   #E3ECF2;
   --grey-100:    #EBEBEB;
   --grey-150:    #E8E8E8;
   --grey-200:    #E6E4E0;
