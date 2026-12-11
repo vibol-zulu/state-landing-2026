@@ -151,7 +151,7 @@
 }
 .headline {
   margin: 0;
-  font: 400 clamp(26px, 3vw, 42px)/1.1 var(--font-serif);
+  font: 400 clamp(26px, 3vw, 42px)/1.2 var(--font-serif);
   letter-spacing: -0.01em;
   text-wrap: balance;
   color: var(--line);
@@ -179,7 +179,7 @@
    in js/scenes/globe/config.js. */
 @media (max-width: 600px) {
   [data-section="globe"] { --length: 1 !important; }
-  [data-section="ukmap"] { --length: 2.5 !important; }
+  [data-section="ukmap"] { --length: 4 !important; }
 }
 
 /* Section 2 headline: top left, in the same place and style as the section 1

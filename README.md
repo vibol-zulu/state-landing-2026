@@ -66,6 +66,9 @@ media/tiltshift/           Video frames (960, 1280, 1920px wide), made from Medi
 media/people/              Looping people animations (citizens + reps, MP4 + poster; not used at the moment)
 media/uk/satellite.jpg     Satellite picture of the UK for section 2 (NASA Blue Marble, see Credits)
 media/fr/satellite.jpg     The same for France (after a click on France)
+media/uk/atlas.jpg, relief.jpg   Close-ups of the globe's atlas and relief pictures, for section 2's ground layer
+                           when the globe uses that look (the same for France in media/fr/; Natural Earth)
+media/earth/               Pictures for the section 1 globe's look (`earth` in js/scenes/globe/config.js; see Credits)
 media/westminster/         Background picture for section 4 (JPG made from Media_Assets/Westminster/)
 media/footer/              Looping street animation above the footer (MP4 + poster), made from
                            Media_Assets/Terrace_Houses/Footer_Houses_4.mp4. Its sky is the page
@@ -149,10 +152,13 @@ scene's timeline.
 
 ## Credits
 
-- Satellite pictures of the UK and France (`media/uk/satellite.jpg`, `media/fr/satellite.jpg`): NASA Blue Marble with
+- Satellite pictures of the UK, France and the world (`media/uk/satellite.jpg`, `media/fr/satellite.jpg`,
+  `media/earth/satellite.jpg`): NASA Blue Marble with
   shaded relief, from NASA's Global Imagery Browse Services (GIBS). NASA imagery
   is free to use; please credit NASA.
 - Map outlines: Natural Earth (public domain).
+- Globe pictures `media/earth/atlas.jpg` (Natural Earth II with shaded relief, by Tom Patterson) and
+  `media/earth/relief.jpg` (shaded relief): Natural Earth (public domain).
 - Constituency boundaries (`data/uk-constituencies.json`): Source: Office for
   National Statistics licensed under the Open Government Licence v.3.0.
   Contains OS data © Crown copyright and database right 2024.

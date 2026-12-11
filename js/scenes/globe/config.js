@@ -22,42 +22,54 @@ export const TIMELINE = {
   rotate:      [['globe', 0.23], ['globe', 1.00]], // turn the globe so the UK faces us
 
   // Spans sections
-  zoom:        [['globe', 0.56], ['ukmap', 0.24]], // fly in from the whole globe to the UK
-  ukTilt:      [['globe', 0.45], ['ukmap', 0.30]], // the globe starts leaning back halfway through section 1 and
+  zoom:        [['globe', 0.56], ['ukmap', 0.16]], // fly in from the whole globe to the UK
+  ukTilt:      [['globe', 0.45], ['ukmap', 0.20]], // the globe starts leaning back halfway through section 1 and
                                                    // carries on as it lands on the UK (CONFIG.ukTilt)
-  push:        [['ukmap', 0.24], ['video', 0.00]], // slow push into the UK from the moment it lands: in to
+  push:        [['ukmap', 0.16], ['video', 0.00]], // slow push into the UK from the moment it lands: in to
                                                    // the stack as its layers build, and on while section 3
                                                    // scrolls in (it never zooms back out)
 
   // Section 2 — the UK map on its own
-  fade:        [['ukmap', 0.10], ['ukmap', 0.36]], // fade out everything except the UK
-  ukFill:      [['ukmap', 0.19], ['ukmap', 0.40]], // fade in the UK fill colour
-  caption:     [['ukmap', 0.19], ['ukmap', 0.33]], // fade out "globe paused"
-  ukTexture:   [['ukmap', 0.03], ['ukmap', 0.32]], // the line drawing turns into a satellite picture of the UK,
+  fade:        [['ukmap', 0.066], ['ukmap', 0.17]], // fade out everything except the UK
+  ukFill:      [['ukmap', 0.125], ['ukmap', 0.264]], // fade in the UK fill colour
+  labels:      [['ukmap', 0.17], ['ukmap', 0.20]], // the layer names and their lines: only once the rest of the
+                                                   // globe has faded out (`fade`): the map's own name first, on its
+                                                   // own, then each of the others with its layer
+  caption:     [['ukmap', 0.125], ['ukmap', 0.218]], // fade out "globe paused"
+  ukTexture:   [['ukmap', 0.02], ['ukmap', 0.211]], // the line drawing turns into a satellite picture of the UK,
                                                    // and the section 2 headline fades in with it (it stays
                                                    // until section 3 scrolls in)
-  lift: {                                          // then section 5's layers rise out of the map one by one,
-                                                   // as they do there, each with its name beside it (uk-layers.js)
-    boundaries: [['ukmap', 0.30], ['ukmap', 0.42]], // Political & Civic Boundaries
-    legal:      [['ukmap', 0.45], ['ukmap', 0.56]], // Legal & Knowledge
-    people:     [['ukmap', 0.59], ['ukmap', 0.70]], // Representatives & Decision Makers
-    voices:     [['ukmap', 0.74], ['ukmap', 0.88]], // Citizen Voices
-  },                                               // ukmap 0.88 → 1: hold on the whole stack
+  cycle: {                                         // then section 5's layers, one at a time (uk-layers.js): each
+                                                   // rises out of the base, holds, then sinks back down onto it and
+                                                   // becomes the base the next one rises from (the old base fades
+                                                   // out as it lands). Each name rides up with its layer, then
+                                                   // settles on top of the names before it (after the map's own
+                                                   // name is in)
+    // (section 2 is 5 screens long, 4 on phones: 0.05 here is a quarter of a screen, a fifth on phones.
+    // Each layer: rises over 0.05, holds at the top for 0.09 so its name can be read, sinks over 0.045)
+    boundaries: { rise: [['ukmap', 0.240], ['ukmap', 0.290]], sink: [['ukmap', 0.380], ['ukmap', 0.425]] },
+    legal:      { rise: [['ukmap', 0.435], ['ukmap', 0.485]], sink: [['ukmap', 0.575], ['ukmap', 0.620]] },
+    people:     { rise: [['ukmap', 0.630], ['ukmap', 0.680]], sink: [['ukmap', 0.770], ['ukmap', 0.815]] },
+  },
+  swap:        [['ukmap', 0.815], ['ukmap', 0.855]], // the dots fade out; the satellite map comes back, with the
+                                                     // boundary lines on it…
+  voices:      [['ukmap', 0.855], ['ukmap', 0.905]], // …and Citizen Voices' pink squares bubble up from it
+                                                   // (ukmap 0.905 → 1: hold)
   ukClose:     [['ukmap', 0.70], ['ukmap', 0.92]], // a closer look (CONFIG.ukCloser), only if the layers don't rise
                                                    // (they always do now: kept in case they're taken out)
-  landed:      ['ukmap', 0.90],                    // everything in place (clicking the UK jumps here)
+  landed:      ['ukmap', 0.915],                   // everything in place (clicking the UK jumps here)
 };
 
 // Phones: a shorter scroll from the globe to the UK and a shorter hold. The
-// sections are shorter there (globe 1, ukmap 2.5 screens: see the phone rules
+// sections are shorter there (globe 1, ukmap 4 screens: see the phone rules
 // in css/sections/globe.css), and these timings replace the ones above.
 export const TIMELINE_PHONE = {
-  zoom:        [['globe', 0.56], ['ukmap', 0.20]],
-  push:        [['ukmap', 0.20], ['video', 0.00]],
-  fade:        [['ukmap', 0.06], ['ukmap', 0.35]],
-  ukFill:      [['ukmap', 0.12], ['ukmap', 0.42]],
-  caption:     [['ukmap', 0.12], ['ukmap', 0.31]],
-  ukTexture:   [['ukmap', 0.02], ['ukmap', 0.32]],
+  zoom:        [['globe', 0.56], ['ukmap', 0.125]],
+  push:        [['ukmap', 0.125], ['video', 0.00]],
+  fade:        [['ukmap', 0.0375], ['ukmap', 0.17]],
+  ukFill:      [['ukmap', 0.075], ['ukmap', 0.26]],
+  caption:     [['ukmap', 0.075], ['ukmap', 0.194]],
+  ukTexture:   [['ukmap', 0.0125], ['ukmap', 0.2]],
 };
 
 export const CONFIG = {
@@ -95,6 +107,33 @@ export const CONFIG = {
   // Drawing
   lineWidth: 1,             // globe line width (CSS px)
   gridOpacity: 0.06,        // longitude/latitude line opacity (0–1)
+  earth: {                  // section 1: the globe's look (earth-texture.js). To try one, add ?earth=atlas (or
+                            // relief, dots) to the address
+    style: 'mix',           // null = the flat sea and land colours; 'mix', 'atlas', 'satellite', 'relief' or 'dots' (flat colours
+                            // on a weak connection: see `texture.skipOn`)
+    active: {               // with a picture or dots, the countries with hover states get a thin pink outline:
+      colour: '--pink-bright',
+      width: 0.75,          // (px)
+      hoverTint: 1,         // and a pink fill this strong when hovered (0–1; 1 = solid, the texture hidden)
+    },
+    mix: { flat: 0.81, strength: 4, ground: false },   // the flat colours with the atlas's light and shade over
+                                        // them: flat: the atlas's average brightness (0–1); strength: how strong the
+                                        // shading is; ground: section 2's map in the same look too (false: it
+                                        // keeps the satellite picture)
+    atlas: { src: 'media/earth/atlas.jpg', wash: 0.15 },   // painted atlas (Natural Earth II); wash: softened
+                                                           // towards white this much (0–1)
+    satellite: { src: 'media/earth/satellite.jpg', brightness: 1, lift: 1.8, wash: 0, seaPicture: false },   // NASA
+                                                           // Blue Marble (as the UK's): brightness 1 = as supplied;
+                                                           // lift: brightens the darker tones (1 = as supplied);
+                                                           // seaPicture: its own deep blue sea, not the brand's
+                                                           // (?earth=satellite-sea to try)
+    relief: { src: 'media/earth/relief.jpg', flat: 0.81, strength: 1 },   // the land colour with mountain shading
+                                                           // (Natural Earth); flat: the shading's grey on flat
+                                                           // ground (0–1); strength: how strong the shading is
+    dots: { count: 14000, size: 0.5, max: 3, colour: '--green', alpha: 0.65, groundGap: 0.12 },   // the land as dots: about
+                                                           // `count` over the whole globe, each `size` of the gap
+                                                           // across (at most `max` px)
+  },
   ukLineWidth: 1.5,         // UK line width once the rest has faded
   ukHighResScale: 700,      // globe scale above which the detailed UK outline is used
 
@@ -126,10 +165,30 @@ export const CONFIG = {
     raise: 0.18,                      // desktop: the UK lands this much higher than it would (share of the
                                       // screen height), where the stack builds, off the bottom of the screen…
     left: 0.01,                       // …and this much to the left (share of the screen width)
-    dotsShift: 0.05,                  // Citizen Voices: how far the decision makers' dots slide right as they
-    dotsShiftPhone: 0.03,             //   fade (share of the screen width; phones)…
-    bigDot: 12,                       // …and the size of the red dot that comes in by their name (px)…
-    bigDotPhone: 8,                   //   …on phones
+    ease: 0.45,                       // the layers' rise and sink trail the scroll by about this long (seconds;
+                                      // higher = softer, slower to settle), easing in and out
+    landFade: 0.5,                    // a layer fades out as it lands back on the map, over this last share of its sink
+    baseDim: 0.3,                     // the base fades by this much while the next layer is up over it (0–1)
+    squareMore: 2,                    // Citizen Voices: this many times as many pink squares as section 5 has…
+    squareStart: 0.6,                 // …each grows from this many times section 5's square size…
+    squareEnd: 1.25,                  // …to this many times it as it rises (and fades out)…
+    lastMap: 0.85,
+    slice: {                  // the landed layers build up into a stack of thin slices (null: each lands on the base)
+      gap: 1.75,              // how far apart they sit (px)
+      gapPhone: 1.5,
+      thick: 1,               // each one's edge (px; the map's own edge too)
+      colour: '#CEC9C1',      // all the same light grey (or `colours: { ground, boundaries, legal, people }`)
+    },                    // …how strong the satellite map is when it comes back (0–1)…
+    mapLines: {                       // …and the boundary lines on it, in this colour…
+      colour: '--surface',
+      seatAlpha: 0.45,                // …the constituency lines this strong (0–1)
+    },
+    labelStack: 10,                   // the names pack into a stack, this far apart (px)…
+    labelStackPhone: 7,               // …on phones
+    labelClear: 55,                   // each layer rises at least high enough for its name to clear the names
+    labelClearPhone: 30,              // already in the stack by this much (px; phones)
+    labelAt: 0.85,                    // a layer's name and line only come in once it has risen this far (0–1)
+    labelDim: 0.4,                    // earlier names fade to this strength as each new one comes in
     labelLift: 14,                    // the map's name sits this far above the UK's south-east tip, and the
     labelLiftPhone: 8,                //   other names with it (px; phones)
     leftPhone: 8,                     // phones: as the layers rise the map shrinks to leave room for their
@@ -138,6 +197,16 @@ export const CONFIG = {
     shiftPhone: 24,                   // …and the whole stack, names included, moves this far right (px)
     labelPadPhone: 12,                // phones: extra space between the map and the layer names (px; on top of
                                       // section 5's labelGapPhone)
+    legalSlice: 0,                    // Legal & Knowledge: a slice this thick (px; 0 = flat, no sides), not a slab
+                                      // rising out of the layer below (null = the slab, as in section 5)…
+    legalOutline: '--blue',           // …with an outline in this colour (null = none)
+    labelLine: {                      // a level dashed line leading from the map to each layer's name, drawn
+      colour: '--pink-bright',        // out as the layer comes in (null instead of this block = no lines)
+      width: 1,                       // (px)
+      dash: [3, 3],                   // dash, gap (px)
+      gap: 6,                         // space between the line and the map, and the line and the name (px)…
+      gapPhone: 3,                    // …on phones
+    },
     dotMax: 2.5,                      // decision makers: the dots grow with the map up to this radius (px), so
                                       // they stay small in the closer look
   },
@@ -224,8 +293,8 @@ export const COUNTRIES = {
       target: [2.4, 46.6],
       ukFitW: 0.8,                    // at most this share of the screen wide at the very end (France is wide, the UK tall)
       ukHeadlineGap: 0.02,
-      landed: ['ukmap', 0.72],        // a click stops while the dots are up (before Citizen Voices
-                                      // replaces them), so they build in view; TIMELINE.landed otherwise
+      landed: ['ukmap', 0.73],        // a click stops while the dots are up (before they sink and Citizen
+                                      // Voices replaces them), so they build in view; TIMELINE.landed otherwise
       texture: { src: 'media/fr/satellite.jpg', bounds: [-6, 41, 10, 51.6] },
       boundaries: { src: 'data/fr-constituencies.json' },   // 539 mainland circonscriptions, grouped by region
       layers: {

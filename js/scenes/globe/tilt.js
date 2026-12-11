@@ -30,6 +30,8 @@ export function createTilt() {
       y0 = originY;
     },
     get on() { return sin > 1e-4; },
+    // The settings as they are now (for the earth texture, earth-texture.js).
+    get state() { return { sin, cos, dist, x0, y0 }; },
 
     point(x, y) {
       if (sin <= 1e-4) return [x, y];

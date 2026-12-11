@@ -17,13 +17,14 @@
 import { TIMELINE as TIMELINE_WIDE, TIMELINE_PHONE, HOTSPOTS, UK_ID, COUNTRIES, countryConfig } from './config.js';
 import { loadGeo, pickLod, visibleParts } from './geo.js';
 import { createUkCard } from './uk-card.js';
-import { createUkTexture } from './uk-texture.js';
+import { createUkTexture, dotsPicture } from './uk-texture.js';
 import { createUkBoundaries } from './uk-boundaries.js';
 import { createTilt } from './tilt.js';
+import { createEarthTexture, createEarthDots, rgb as rgb01 } from './earth-texture.js';
 import { createUkLayers, STACK, mix } from './uk-layers.js';
 import { CONFIG as LAYERS } from '../map-layers/config.js';
 import {
-  clamp, clamp01, lerp, easeInOut, easeOut, shortestAngle, cssVar, prefersReducedMotion,
+  clamp, clamp01, lerp, easeInOut, easyEase, easeOut, shortestAngle, cssVar, prefersReducedMotion,
 } from '../../core/utils.js';
 
 export function createGlobeScene({ root, scroll, toast, notice }) {
@@ -102,8 +103,40 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
 
   async function init() {
     geo = await loadGeo();
+    setUpEarth();
     bindPointer();
     useCountry(UK_ID);
+  }
+
+  // Section 1's globe look (CONFIG.earth; ?earth=… in the address overrides
+  // it): a painted picture (WebGL, earth-texture.js), dots, or the flat colours.
+  let earthPic = null, earthDots = null, earthPlain = false, earthStyle = null;
+  function setUpEarth() {
+    const E = CONFIG.earth;
+    const asked = new URLSearchParams(location.search).get('earth');   // (?earth=flat: the flat colours)
+    let style = asked ?? E?.style;
+    // (no picture on a weak connection, as with the satellite picture, unless asked for in the address)
+    const c = navigator.connection;
+    if (!asked && style !== 'dots' && (c?.saveData || CONFIG.texture.skipOn.includes(c?.effectiveType))) style = null;
+    if (!style || style === 'flat') return;
+    earthStyle = style;
+    const land = { type: 'MultiPolygon', coordinates: geo.lods.at(-1).land.map((p) => p.c) };
+    if (style === 'dots') earthDots = createEarthDots({ land, ...E.dots });
+    else if (style === 'satellite-sea') earthPic = createEarthTexture({ style, land, ...E.satellite, seaPicture: true });
+    else if (style === 'mix') earthPic = createEarthTexture({ style, land, src: E.atlas.src, ...E.mix });
+    else if (E[style]) earthPic = createEarthTexture({ style, land, ...E[style] });
+    if (asked && (earthPic || earthDots)) addEarthTest();
+  }
+
+  // For testing (only with ?earth=… in the address): a button that swaps
+  // the look for the flat colours that weak connections get, and back.
+  function addEarthTest() {
+    const b = document.body.appendChild(Object.assign(document.createElement('button'), {
+      className: 'earth-test', type: 'button',
+    }));
+    const label = () => { b.textContent = earthPlain ? 'Showing: flat colours (slow connection)' : 'Showing: texture'; };
+    b.addEventListener('click', () => { earthPlain = !earthPlain; label(); });
+    label();
   }
 
   // Head for this country (one of COUNTRIES): its settings, outline, layers,
@@ -120,16 +153,23 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
       const rotate = [-t[0], -t[1]];   // facing the UK, as the globe is from section 2 on
       const b = built[id] = { frame, target: t, texture: null, bounds: null };
       b.layers = createUkLayers({ shape, rotate, dotMax: CONFIG.layers.dotMax,
-        dotsShift: CONFIG.layers.dotsShift, dotsShiftPhone: CONFIG.layers.dotsShiftPhone,
-        count: C.people?.count, build: C.people?.build });
+        count: C.people?.count, build: C.people?.build, legalSlice: CONFIG.layers.legalSlice, legalOutline: CONFIG.layers.legalOutline,
+        landFade: CONFIG.layers.landFade, baseDim: CONFIG.layers.baseDim, mapLines: CONFIG.layers.mapLines,
+        lastMap: CONFIG.layers.lastMap, squareStart: CONFIG.layers.squareStart, squareEnd: CONFIG.layers.squareEnd,
+        squareMore: CONFIG.layers.squareMore, slice: CONFIG.layers.slice });
       // Satellite picture and boundary lines for inside the UK, unless the connection is weak.
       const c = navigator.connection;
       const T = CONFIG.texture;
       if (!c?.saveData && !T.skipOn.includes(c?.effectiveType)) {
-        b.texture = createUkTexture({
+        const make = (pic) => createUkTexture({
           src: T.src, bounds: T.bounds, brightness: T.brightness, rotate, shape,
-          height: phone.matches ? T.heightPhone : T.height,
+          height: phone.matches ? T.heightPhone : T.height, ...pic,
         });
+        const pic = groundPicture(T);
+        if (pic instanceof Promise) {
+          // (dots: the picture is drawn first; until then, none)
+          pic.then((p) => { b.texture = make(p); if (countryId === id) ukTexture = b.texture; });
+        } else b.texture = make(pic);
         b.bounds = createUkBoundaries({ src: CONFIG.boundaries.src, rotate, spots: LAYERS.voices.spots, westEdge: C.westEdge });
       }
     }
@@ -139,6 +179,33 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     ukmapSubEl.textContent = C.subtext ?? '';
     ukmapSubEl.hidden = !C.subtext;
     if (width) frameUk();
+  }
+
+  // The picture for section 2's ground layer, to match the globe's look
+  // (CONFIG.earth): the atlas or relief close-up beside the satellite picture
+  // (same folder, e.g. media/uk/atlas.jpg, same area), dots drawn to match,
+  // or the satellite picture (lightened as on the globe). The mix look keeps
+  // the satellite picture as it is (unless `earth.mix.ground`).
+  function groundPicture(T) {
+    const E = CONFIG.earth, s = earthStyle;
+    const near = (name) => T.src.replace(/[^/]+$/, `${name}.jpg`);
+    // (mix: section 2 keeps the satellite picture, as supplied)
+    if (s === 'mix' && !E.mix.ground) return {};
+    if (s === 'mix') {
+      return { src: near('atlas'), brightness: 1, look: { fillSea: true, overlay: { colour: rgb01(cssVar(CONFIG.colours.land)), flat: E.mix.flat, strength: E.mix.strength } } };
+    }
+    if (s === 'atlas') return { src: near('atlas'), brightness: 1, look: { fillSea: true, wash: E.atlas.wash } };
+    if (s === 'relief') {
+      return { src: near('relief'), brightness: 1, look: { shade: { colour: rgb01(cssVar(CONFIG.colours.land)), flat: E.relief.flat, strength: E.relief.strength } } };
+    }
+    if (s === 'satellite' || s === 'satellite-sea') return { look: { lift: E.satellite.lift } };
+    if (s === 'dots') {
+      const D = E.dots;
+      const land = { type: 'MultiPolygon', coordinates: geo.lods.at(-1).land.map((p) => p.c) };
+      return dotsPicture({ land, bounds: T.bounds, gap: D.groundGap, size: D.size, colour: cssVar(D.colour), alpha: D.alpha, background: cssVar('--bg') })
+        .then((src) => ({ src, brightness: 1 }));
+    }
+    return {};
   }
 
   function resize() {
@@ -152,6 +219,7 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     if (geo) frameUk();
   }
 
+  const glide = {};   // section 2's layer moves, as they trail the scroll (see update)
   function update(now, dt) {
     if (!geo) return;
     const past = (point) => scroll.y >= scroll.at(...point);
@@ -176,12 +244,34 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const f = easeInOut(scroll.between(...TIMELINE.fade));
     const fill = easeInOut(scroll.between(...TIMELINE.ukFill));
 
-    // Section 2: once landed, section 5's layers rise out of the map one by
-    // one into a stack (uk-layers.js).
-    const lifts = STACK.map((id, i) => (i === 0 ? 1 : r >= 1 ? easeInOut(scroll.between(...TIMELINE.lift[id])) : 0));
+    // Section 2: once landed, section 5's layers rise out of the map one at
+    // a time, hold, and sink back down onto it (uk-layers.js). Each rises at
+    // least high enough for its name to clear the names already stacked.
+    // Each move trails the scroll a little (`layers.ease`), then eases in
+    // and out, so the layers glide rather than snap, however fast the scroll.
+    const follow = 1 - Math.exp(-dt / Math.max(0.001, reduceMotion ? 0.001 : CONFIG.layers.ease));
+    const on = (key, span) => {
+      const want = r >= 1 && span ? scroll.between(...span) : 0;
+      const was = glide[key] ?? want;
+      const v = Math.abs(want - was) < 0.0005 ? want : was + (want - was) * follow;
+      glide[key] = v;
+      return easyEase(v);
+    };
+    const C = TIMELINE.cycle;
+    const slots = labelSlots();
+    const clear = phone.matches ? CONFIG.layers.labelClearPhone : CONFIG.layers.labelClear;
+    const prog = {
+      rise: STACK.map((id, i) => (i === 0 ? 1 : on(`${id}-rise`, C[id]?.rise))),
+      sink: STACK.map((id) => on(`${id}-sink`, C[id]?.sink)),
+      swap: on('swap', TIMELINE.swap),
+      after: on('voices', TIMELINE.voices),
+      minUp: STACK.map((id, i) => (i === 0 ? 0 : slots.mid[i] + clear)),
+    };
     const gap = height * (phone.matches ? LAYERS.gapPhone : LAYERS.gap);   // between layers (px)
-    stack = ukLayers ? ukLayers.state(lifts, gap) : null;
-    const stackTop = stack ? stack.heights[stack.heights.length - 1] : 0;   // how high the top layer is (px)
+    const S = CONFIG.layers.slice, sliceGap = S ? (phone.matches ? S.gapPhone : S.gap) : 0;   // (the landed layers' stack)
+    stack = ukLayers ? ukLayers.state(prog, gap, sliceGap) : null;
+    const stackTop = stack ? stack.peak : 0;   // how high any layer has risen so far (px)
+    const lifts = stack ? stack.lifts : STACK.map(() => 0);
 
     // Rotation: from wherever the globe is to the UK, the shortest way round.
     const lon = spinLon + shortestAngle(spinLon, -target[0]) * r;
@@ -232,7 +322,9 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const raise = phone.matches ? 0 : height * CONFIG.layers.raise * z;
     // (phones: down by half the finished stack's height, so it's centred once
     // built, and the map needn't move while it builds)
-    const fullTop = room > 0 && ukLayers ? ukLayers.state(STACK.map(() => 1), gap).heights.at(-1) : 0;
+    const fullTop = room > 0 && ukLayers
+      ? Math.max(ukLayers.state({ ...prog, rise: STACK.map(() => 1), sink: STACK.map(() => 0) }, gap, sliceGap).peak, slots.top)
+      : 0;
     const cy = ay + (cy0 - ay) * k + (fullTop / 2) * room - raise;
     projection.rotate([lon, lat]).scale(scale * k).translate([cx, cy]);
 
@@ -331,40 +423,88 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const shapes = geo.countries[countryId];
     const ukShape = projection.scale() > CONFIG.ukHighResScale ? shapes.high : shapes.low;
 
+    // The painted globe, if there is one (CONFIG.earth): sea and land. With
+    // a picture or dots, the countries with hover states get a thin pink
+    // outline (CONFIG.earth.active), so the land shows.
+    const pic = lod && !earthPlain ? earthPic?.render({
+      projection, tilt, tiltState: tilt.state, width, height, dpr,
+      sea: cssVar(CONFIG.colours.sea), landColour: cssVar(CONFIG.colours.land),
+    }) : null;
+    const dots = earthPlain ? null : earthDots;
+    // (mix: the flat colours, with the picture's light and shade laid over them)
+    const shading = earthStyle === 'mix' ? pic : null;
+    const full = shading ? null : pic;
+    const styled = !!(full || dots), A = CONFIG.earth.active;
+    const othersIn = globeAlpha * (1 - Math.min(1, zoomIn / CONFIG.othersFade));
+
     if (lod) {
       ctx.lineWidth = CONFIG.lineWidth;
+      const layPic = (p = full) => {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = globeAlpha;
+        ctx.drawImage(p, 0, 0);
+        ctx.restore();
+      };
 
       // Sea
-      ctx.globalAlpha = globeAlpha;
-      ctx.fillStyle = cssVar(CONFIG.colours.sea);
-      ctx.beginPath(); path(sphere); ctx.fill();
+      if (full) layPic();
+      else {
+        ctx.globalAlpha = globeAlpha;
+        ctx.fillStyle = cssVar(CONFIG.colours.sea);
+        ctx.beginPath(); path(sphere); ctx.fill();
+      }
 
       // Graticule (lat/long grid)
       ctx.globalAlpha = globeAlpha * CONFIG.gridOpacity;
       ctx.beginPath(); path(graticule); ctx.stroke();
 
       // Fill all land with the background colour so grid lines only show over
-      // the sea, then with the land colour (which fades out with the globe).
+      // the sea, then with the land colour, picture or dots (which fade out
+      // with the globe).
       const land = visible(lod.land, 'MultiPolygon', 0.5);
       ctx.globalAlpha = 1;
       ctx.fillStyle = cssVar('--bg');
       ctx.beginPath(); path(land); ctx.fill();
-      ctx.globalAlpha = globeAlpha;
-      ctx.fillStyle = cssVar(CONFIG.colours.land);
-      ctx.beginPath(); path(land); ctx.fill();
+      if (full) {
+        ctx.save();
+        ctx.beginPath(); path(land); ctx.clip();
+        layPic();
+        ctx.restore();
+      } else if (dots) {
+        const D = CONFIG.earth.dots;
+        dots.draw(ctx, projection, tilt, cssVar(D.colour), globeAlpha * D.alpha);
+      } else {
+        ctx.globalAlpha = globeAlpha;
+        ctx.fillStyle = cssVar(CONFIG.colours.land);
+        ctx.beginPath(); path(land); ctx.fill();
+      }
 
       // Default tint on the countries that have hover states. Fades out with the globe.
       // The other countries' tint fades out as the fly-in starts (CONFIG.othersFade).
-      ctx.globalAlpha = globeAlpha * (1 - Math.min(1, zoomIn / CONFIG.othersFade));
-      ctx.fillStyle = cssVar(CONFIG.colours.hotspot);
-      ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.fill();
-      ctx.globalAlpha = globeAlpha;
-      ctx.beginPath(); path(ukShape); ctx.fill();
+      // (With a picture or dots: a thin pink outline instead, below.)
+      if (!styled) {
+        ctx.globalAlpha = othersIn;
+        ctx.fillStyle = cssVar(CONFIG.colours.hotspot);
+        ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.fill();
+        ctx.globalAlpha = globeAlpha;
+        ctx.beginPath(); path(ukShape); ctx.fill();
+      }
+      // Mix: the picture's light and shade over the flat land and pink
+      // countries (not the hovered one, drawn next, which stays solid).
+      if (shading) {
+        ctx.save();
+        ctx.beginPath(); path(land); ctx.clip();
+        ctx.globalCompositeOperation = 'soft-light';
+        layPic(shading);
+        ctx.restore();
+      }
     }
 
-    // Hover fill: over the grid (hiding it) but under the borders.
+    // Hover fill: over the grid (hiding it) but under the borders. (With a
+    // picture or dots: a see-through tint, so the land shows.)
     if (hovered) {
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = styled ? A.hoverTint : 1;
       ctx.fillStyle = cssVar(CONFIG.colours.hover);
       ctx.beginPath(); path(hovered); ctx.fill();
     }
@@ -375,6 +515,15 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
       ctx.globalAlpha = globeAlpha;
       ctx.beginPath(); path(visible(lod.others[countryId], 'MultiLineString', 0.25)); ctx.stroke();
       ctx.beginPath(); path(sphere); ctx.stroke();
+      // The countries with hover states, outlined in thin pink (with a picture
+      // or dots; this country's outline is drawn below, with the UK's)
+      if (styled && othersIn > 0.001) {
+        ctx.globalAlpha = othersIn;
+        ctx.lineWidth = A.width;
+        ctx.strokeStyle = cssVar(A.colour);
+        ctx.beginPath(); path(visible(lod.hotspots[countryId], 'MultiPolygon', 0.5)); ctx.stroke();
+        ctx.strokeStyle = line;
+      }
     }
 
     // Hover outline
@@ -391,43 +540,61 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const st = stack, G = LAYERS.colours.ground;
     const a0 = st ? st.alpha[0] : 1, soft0 = st ? st.soft[0] : 0;
     const faded = cssVar(LAYERS.colours.faded);
+    // (the map sits on top of the stack for Citizen Voices: `groundH` px up;
+    // the stack's thin edges under it go first)
+    const gh = st?.groundH ?? 0;
+    const rings = st && (tex > 0.001 || st.lifts.some((l, i) => i > 0 && l > 0)) ? screenRings(ukShape) : null;
+    if (rings) ukLayers.drawBands(ctx, st, { rings, dpr, groundIn: ukFill, upTo: gh + 0.5 });
+    const upGround = () => ctx.setTransform(dpr, 0, 0, dpr, 0, -gh * dpr);
 
     // UK fill fades in as we land on the UK, on a thin slab with a soft
     // shadow: its edge shows below it.
     if (ukFill > 0.001) {
       ctx.save();
-      ctx.globalAlpha = ukFill * a0;
+      // (no edge of its own on top of the stack: the red slice shows under it)
+      ctx.globalAlpha = gh > 0 ? 0 : ukFill * a0;
       ctx.shadowColor = LAYERS.colours.shadow;
       ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 6;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, G.thickness * dpr);
-      ctx.fillStyle = mix(G.edge, faded, soft0);
+      // (with the slice stack: its edge as thick and the same grey as the slices')
+      const SL = CONFIG.layers.slice;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, ((SL ? SL.thick : G.thickness) - gh) * dpr);
+      const slCol = SL && (SL.colours?.ground ?? SL.colour);
+      ctx.fillStyle = SL ? (slCol.startsWith('--') ? cssVar(slCol) : slCol) : mix(G.edge, faded, soft0);
       ctx.beginPath(); path(ukShape); ctx.fill();
       ctx.restore();
       ctx.globalAlpha = ukFill * a0;
       ctx.fillStyle = cssVar(CONFIG.colours.ukFill);
+      upGround();
       ctx.beginPath(); path(ukShape); ctx.fill();
     }
 
     // Satellite picture inside the UK: over the fill, under the outline.
     if (ukTexture && tex > 0.001) {
+      upGround();
       ukTexture.draw(ctx, projection, tilt, () => path(ukShape), tex * a0, height);
     }
+    upGround();
 
-    // UK outline (it turns a softer grey as the next layer rises out of the map)
+    // UK outline (it turns a softer grey while a layer is up over the map,
+    // and goes for Citizen Voices, whose map has no outline). With a picture
+    // or dots it starts thin and pink, like the other countries with hover
+    // states, and turns dark as the globe fades.
     if (hovered?.id !== countryId) {
-      ctx.globalAlpha = a0;
-      ctx.strokeStyle = mix(line, faded, soft0);
-      ctx.lineWidth = lerp(CONFIG.lineWidth, CONFIG.ukLineWidth, fade);
+      ctx.globalAlpha = a0 * (1 - (st?.swap ?? 0));
+      const early = styled && fade < 1;
+      ctx.strokeStyle = early ? mix(cssVar(A.colour), line, fade) : mix(line, faded, soft0);
+      ctx.lineWidth = lerp(early ? A.width : CONFIG.lineWidth, CONFIG.ukLineWidth, fade);
       ctx.beginPath(); path(ukShape); ctx.stroke();
       ctx.strokeStyle = line;
     }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Then the layers above it, each with its name beside it.
-    const rings = st && (tex > 0.001 || st.lifts.some((l, i) => i > 0 && l > 0)) ? screenRings(ukShape) : null;
     if (rings) {
       ukLayers.draw(ctx, {
         st, path: () => path(ukShape), rings, projection, tilt, bounds: ukBounds, dpr, width, height, phone: phone.matches, now,
+        groundIn: ukFill,
       });
     }
     placeLabels(st, rings, tex);
@@ -468,12 +635,24 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     else if (g.type === 'MultiPolygon') for (const p of g.coordinates) for (const r of p) yield* r;
   }
 
-  // Each layer's name, out to the right of the stack (all in one column, as
-  // in section 5), level with that layer's south-east tip. The map's name
-  // comes in with the satellite picture, the others as their layers rise.
-  // Citizen Voices has no layer of its own: its name sits above the decision
-  // makers' as far as theirs is above Legal & Knowledge, and comes in once their dots have slid right and gone,
-  // as a big red dot comes in by their name.
+  // Where each name sits in the packed stack of names: how far its middle is
+  // above the map's name's middle (px), and how far the top of the stack is.
+  function labelSlots() {
+    const pad = phone.matches ? CONFIG.layers.labelStackPhone : CONFIG.layers.labelStack;
+    const h = labelEls.map((el) => el.offsetHeight);
+    const mid = [0];
+    for (let i = 1; i < h.length; i++) mid.push(mid[i - 1] + (h[i - 1] + h[i]) / 2 + pad);
+    return { mid, top: mid.at(-1) + h.at(-1) / 2 };
+  }
+
+  // Each layer's name, out to the right of the map (all in one column, as
+  // in section 5). The map's name sits a little above the UK's south-east
+  // tip and comes in with the satellite picture; the others pack into a
+  // stack above it, each coming in as its layer reaches the top. While its layer is
+  // up a name rides level with it, with a dashed line leading to it, then
+  // settles back onto the stack as the layer sinks. Earlier names dim as
+  // each new one comes in. Citizen Voices has no layer of its own: its name
+  // goes on top as the squares come in, with a line that stays.
   function placeLabels(st, rings, texIn) {
     let ex = -Infinity;   // the map's right edge
     if (rings) for (const ring of rings) for (const [x] of ring) if (x > ex) ex = x;
@@ -483,22 +662,56 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     const P = phone.matches;
     const right = width - (P ? LAYERS.rightSpacePhone : LAYERS.rightSpace);
     const gapX = P ? LAYERS.labelGapPhone + CONFIG.layers.labelPadPhone : LAYERS.labelGap;
-    const pi = STACK.indexOf('people');
-    labelEls.forEach((el, i) => {
+    const LL = CONFIG.layers.labelLine;
+    const labelsIn = easeInOut(scroll.between(...TIMELINE.labels));   // (not while the globe is fading out)
+    const slots = labelSlots();
+    const lines = [];   // [from, to, how far in (0–1)]
+    const colW = Math.max(0, ...labelEls.map((el) => el.offsetWidth));
+    const shows = labelEls.map((el, i) => {
       const id = STACK[i];
-      const show = !rings ? 0 : i === 0 ? texIn : id === 'voices' ? st.after : st.lifts[i];
-      el.style.opacity = show.toFixed(3);
-      if (id === 'people') {
-        el.style.setProperty('--dot', st.after.toFixed(3));
-        el.style.setProperty('--dot-size', `${P ? CONFIG.layers.bigDotPhone : CONFIG.layers.bigDot}px`);
-      }
-      if (show <= 0.001) return;
-      const x = Math.min(ex + gapX, right - el.offsetWidth);
-      const y = id === 'voices'
-        ? ey - st.heights[pi] - (st.heights[pi] - st.heights[pi - 1]) - el.offsetHeight / 2
-        : ey - st.heights[i] - el.offsetHeight / 2;
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      // (a layer's name: only as it reaches the top)
+      const top = easyEase(clamp01((st?.lifts[i] - CONFIG.layers.labelAt) / (1 - CONFIG.layers.labelAt)));
+      return !rings || !st ? 0 : labelsIn * (i === 0 ? texIn : id === 'voices' ? st.after : top);
     });
+    labelEls.forEach((el, i) => {
+      const id = STACK[i], show = shows[i];
+      const newer = Math.max(0, ...shows.slice(i + 1));   // (how far a later name has come in)
+      el.style.opacity = (show * (1 - (1 - CONFIG.layers.labelDim) * newer)).toFixed(3);
+      if (id === 'people') el.style.setProperty('--dot', '0');
+      if (show <= 0.001) return;
+      const x = Math.min(ex + gapX, right - colW);   // (one left edge for the whole column)
+      const mid = ey - Math.max(st.heights[i], slots.mid[i]);
+      const y = mid - el.offsetHeight / 2;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      // Its line, only while its layer is up: level with the middle of the
+      // name, from just right of the map (clear of every layer) to just short
+      // of the name. Drawn out as the layer rises, back in as it sinks.
+      // (The map's own name: drawn out as it comes in, back in as the next
+      // layer starts to rise. Citizen Voices: drawn out as the squares come
+      // in, and it stays.)
+      if (LL) {
+        const g = P ? LL.gapPhone : LL.gap;
+        const x0 = ex + g, x1 = x - g;
+        const t = show * (i === 0 ? 1 - st.lifts[1] : 1 - (st.sink[i] ?? 0));
+        if (x1 > x0) lines.push([[x0, mid], [x1, mid], t]);
+      }
+    });
+    if (lines.length) {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = cssVar(LL.colour);
+      ctx.lineWidth = LL.width;
+      ctx.setLineDash(LL.dash);
+      for (const [[x0, y0], [x1, y1], t] of lines) {
+        if (t <= 0.001) continue;
+        ctx.globalAlpha = t;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(lerp(x0, x1, t), lerp(y0, y1, t));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   // The UK shape used for centring and sizing. Leaves out specks like Rockall,

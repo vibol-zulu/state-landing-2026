@@ -8,16 +8,26 @@
 //               with uk-texture.js), on a thin slab
 //   boundaries: a see-through sheet with the UK outline, the nation borders
 //               and the 650 constituencies (uk-boundaries.js)
-//   legal:      a light blue see-through slab, extruded from the sheet below
+//   legal:      a light blue see-through slice, with an outline if
+//               `legalOutline` is given (or, with no `legalSlice`, a slab
+//               extruded from the sheet below, as in section 5)
 //   people:     a dot per MP in the shape of the UK, each with a faint line
 //               down to the layer below
 //   voices:     Citizen Voices (no height of its own): the decision makers'
-//               dots slide left and fade out, then small pink squares bubble
-//               up from the boundaries layer, more where more people live
-//               (the decision makers' label and picture: globe-scene.js)
+//               dots fade out and the satellite map comes back, with the
+//               boundary lines on it (light, no sheet or outline), then small
+//               pink squares bubble up from it, more where more people live
 //
-// Each layer rises straight up the screen out of the one below. The layers
-// under it fade back as it does (as in section 5).
+// One layer at a time: each rises straight up the screen out of the base,
+// holds, then sinks back down onto it and becomes the base the next one
+// rises from (the old base fades out as it lands). The base dims a little
+// while a layer is up over it.
+//
+// With `slice`, the layers build up into a stack of thin slices as they
+// land: each lands a little above the last (`slice.gap` px), and the ones
+// underneath stay as thin edges (`slice.thick` px, `slice.colour`). The
+// decision makers' dots turn into a slice as they land, and the Citizen
+// Voices map sits on top of the stack.
 //
 // Like the boundary lines, the dots are worked out once for the globe facing
 // the UK; after that they only move, scale and lean back with the map.
@@ -34,7 +44,7 @@ const col = (v) => (v.startsWith('--') ? cssVar(v) : v);
 // `dotMax`: the dots grow with the map, up to this radius (px). `count`: how
 // many dots (default: section 5's). `build`: if given, the dots build up over
 // time instead of all being there (see COUNTRIES in config.js).
-export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsShiftPhone = 0.03, count = LAYERS.people.count, build = null }) {
+export function createUkLayers({ shape, rotate, dotMax, count = LAYERS.people.count, build = null, legalSlice = null, legalOutline = null, landFade = 0.5, baseDim = 0.3, mapLines = null, lastMap = 1, squareStart = 1, squareEnd = 1, squareMore = 1, slice = null }) {
   const proj = d3.geoOrthographic().rotate(rotate).scale(1).translate([0, 0]);
   const { dots, spacing } = makeDots(shape, proj, count);
   // Still being mapped: the dots come in one by one, spreading out from a
@@ -53,76 +63,133 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
   const solo = document.createElement('canvas');   // the legal slab is drawn here first, then laid down see-through
   const sctx = solo.getContext('2d');
 
-  // From how far each layer has risen (0–1, the ground always 1) and the gap
-  // between layers (px): how high each sits above the map (px), how strong
-  // each is (0–1), and how far its dark lines have turned grey (0–1). Also,
-  // for Citizen Voices: `gather`, how far the decision makers' dots have
-  // gone and their label has moved (0–1), and `after`, how far the squares,
-  // the picture and the Citizen Voices label have come in once they have (0–1).
-  function state(lifts, gap) {
-    const heights = [0];
-    for (let i = 1; i < STACK.length; i++) heights.push(heights[i - 1] + gap * (layerOf(STACK[i])?.rise ?? 1) * lifts[i]);
-    const pi = STACK.indexOf('people');   // the layers under the decision makers fade back as it rises…
-    const voicesUp = lifts[STACK.indexOf('voices')];
-    // (a layer softens as the next one rises out of it; not under the legal
-    // slab, which is see-through, nor under the decision makers, which have no map)
-    const soft = STACK.map((id, i) => (STACK[i + 1] === 'boundaries' ? lifts[i + 1] : 0));
-    const alpha = STACK.map((id, i) => (i === 0 ? 1 : clamp01(lifts[i] / LAYERS.fadeIn))
-      * (1 - LAYERS.dimBelow * soft[i])
-      // (…and the boundaries layer comes back up as Citizen Voices comes in)
-      * (i < pi ? 1 - LAYERS.dimUnderPeople * lifts[pi] * (id === 'boundaries' ? 1 - voicesUp : 1) : 1)
-      * (id === 'legal' ? LAYERS.colours.legal.opacity : 1));
-    const V = LAYERS.voices;
-    const gather = easeInOut(clamp01(voicesUp / V.gather));
-    const after = clamp01((voicesUp - V.gather) / (1 - V.gather));
-    return { lifts, heights, soft, alpha, gap, gather, after };
+  // From how far each layer has risen and sunk back (0–1 each; the ground
+  // always risen, never sunk), the gap between layers (px) and how high each
+  // must rise at least (px, e.g. to clear the names beside it): how high each
+  // sits above the base (px), the highest any has risen so far (`peak`, px),
+  // how strong each is (0–1), and how far its dark lines have turned grey
+  // (0–1; `sheet` and `outline`: the boundaries layer's sheet and outline,
+  // which don't come back with its lines). `swap`: how far the dots have
+  // gone and the satellite map and boundary lines come back, for Citizen
+  // Voices (0–1); `after`: how far the Citizen Voices squares are in (0–1).
+  // `sliceGap`: how far apart the landed layers sit in the stack (px; 0: all
+  // land on the base). Also returns where each rests (`rest`, px), how
+  // strong each one's thin edge is (`bands`, 0–1), the top of the stack
+  // (`top`, px) and how high the map sits (`groundH`, px: on top of the
+  // stack for Citizen Voices).
+  function state({ rise, sink, swap = 0, after = 0, minUp = [] }, gap, sliceGap = 0) {
+    const ip = STACK.indexOf('people');
+    const rest = STACK.map((id, i) => (slice ? sliceGap * Math.min(i, ip) : 0));
+    const up = STACK.map((id, i) => (i === 0 ? 0 : Math.max(gap * (layerOf(id)?.rise ?? 1), minUp[i] ?? 0)));
+    const heights = STACK.map((id, i) => rest[i] + up[i] * rise[i] * (1 - sink[i]));
+    const peak = Math.max(...STACK.map((id, i) => rest[i] + up[i] * rise[i]));
+    // (how far each has landed, over the end of its sink)
+    const landed = STACK.map((id, i) => (i === 0 ? 1 : easeInOut(clamp01((sink[i] - landFade) / (1 - landFade)))));
+    // How far each layer has been covered: the next one landing on it, over
+    // the end of that one's sink (0–1). Not by Citizen Voices (no layer).
+    const next = (i) => (i + 1 < STACK.length && STACK[i + 1] !== 'voices' ? i + 1 : -1);
+    const covered = STACK.map((id, i) => (next(i) < 0 ? 0 : easeInOut(clamp01((sink[next(i)] - landFade) / (1 - landFade)))));
+    // (each base dims a little while the next layer is up over it)
+    const under = STACK.map((id, i) => (next(i) < 0 ? 0 : rise[next(i)]));
+    const soft = STACK.map((id, i) => (i === 0 ? under[0] * (1 - swap) : 0));
+    const ib = STACK.indexOf('boundaries');
+    const alpha = STACK.map((id, i) => {
+      if (id === 'voices') return 1;
+      let a = (i === 0 ? 1 : clamp01(rise[i] / LAYERS.fadeIn)) * (1 - baseDim * under[i]) * (1 - covered[i]);
+      if (id === 'people') a *= (1 - swap) * (slice ? 1 - landed[i] : 1);   // (with slices: a red slice once landed)
+      if (i === 0) a = Math.max(a, swap * lastMap);   // (the satellite map: back for Citizen Voices, `lastMap` strong)
+      return a * (id === 'legal' ? LAYERS.colours.legal.opacity : 1);
+    });
+    const sheet = alpha[ib], outline = alpha[ib];
+    alpha[ib] = Math.max(alpha[ib], swap);   // (its lines: back on the map for Citizen Voices)
+    // The thin edges: the ground's always; the boundaries' and legal ones'
+    // with their layer; the decision makers' once landed (the red slice).
+    const bands = STACK.map((id, i) => (!slice || id === 'voices' ? 0
+      : i === 0 ? 1 : id === 'people' ? landed[i] : clamp01(rise[i] / LAYERS.fadeIn)));
+    const top = rest[ip], groundH = slice && swap > 0 ? top : 0;
+    return { lifts: rise, sink, heights, peak, soft, alpha, sheet, outline, gap, swap, after, rest, bands, top, groundH };
+  }
+
+  // The thin edges of the stack (see `slice`), bottom to top: those resting
+  // above `above` px and up to `upTo` px (globe-scene.js draws the ones under
+  // the map first, then the map, then the rest). `groundIn`: how far the
+  // map is in (0–1). Each is the UK's outline moved down `slice.thick` px,
+  // less the UK itself: the side of a thin slice.
+  function drawBands(ctx, st, { rings, dpr, groundIn = 1, above = -Infinity, upTo = Infinity }) {
+    if (!slice || !rings) return;
+    STACK.forEach((id, i) => {
+      const a = st.bands[i] * (i === 0 ? groundIn : 1), h = st.heights[i];
+      if (a <= 0.001 || h <= above || h > upTo) return;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, -h * dpr);
+      ctx.beginPath();
+      ctx.rect(-1e4, -1e4, 3e4, 3e4);
+      trace(ctx, rings);
+      ctx.clip('evenodd');   // (outside the UK)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, (slice.thick - h) * dpr);
+      ctx.beginPath();
+      trace(ctx, rings);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = col(slice.colours?.[id] ?? slice.colour);
+      ctx.fill();
+      ctx.restore();
+    });
   }
 
   // The layers above the ground. `path()` traces the UK where the map is;
   // `rings` is the same outline as lists of screen points.
   // `phone`: phones (smaller squares, fewer of them); `now`: the time (ms),
   // for the squares.
-  function draw(ctx, { st, path, rings, projection, tilt, bounds, dpr, width, height, phone, now }) {
+  function draw(ctx, { st, path, rings, projection, tilt, bounds, dpr, width, height, phone, now, groundIn = 1 }) {
     const C = LAYERS.colours;
+    drawBands(ctx, st, { rings, dpr, groundIn, above: st.groundH + 0.5 });   // (those above the map)
     const faded = col(C.faded);
     const lift = (h) => ctx.setTransform(dpr, 0, 0, dpr, 0, -h * dpr);   // (straight up the screen)
 
     // Political & Civic Boundaries: a see-through sheet with a soft shadow,
-    // the constituencies, the nation borders and the outline.
+    // the constituencies, the nation borders and the outline (for Citizen
+    // Voices: the constituencies and nation borders only, light, on the map).
     const i1 = STACK.indexOf('boundaries');
     if (st.alpha[i1] > 0.001) {
       const a = st.alpha[i1];
       lift(st.heights[i1]);
       ctx.save();
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = st.sheet ?? a;
       ctx.shadowColor = C.shadow;
       ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 6;
       ctx.fillStyle = col(C.sheet);
       ctx.beginPath(); path(); ctx.fill();
       ctx.restore();
+      // (on the satellite map, for Citizen Voices: light lines, `mapLines`)
+      const onMap = mapLines ? st.swap : 0, light = mapLines ? col(mapLines.colour) : null;
+      const tone = (c) => mix(c, light, onMap);
+      // (the lines go on the map: on top of the stack for Citizen Voices)
+      if (st.groundH > 0) lift(st.groundH);
       if (bounds?.ready) {
         bounds.draw(ctx, projection, tilt, path, {
-          colour: col(C.seats), seatWidth: LAYERS.seatWidth, seatAlpha: a * LAYERS.seatAlpha, nationWidth: 0, nationAlpha: 0,
+          colour: tone(col(C.seats)), seatWidth: LAYERS.seatWidth,
+          seatAlpha: a * lerp(LAYERS.seatAlpha, mapLines?.seatAlpha ?? LAYERS.seatAlpha, onMap), nationWidth: 0, nationAlpha: 0,
         });
         bounds.draw(ctx, projection, tilt, path, {
-          colour: mix(col(C.borders), faded, st.soft[i1]), nationWidth: LAYERS.borderWidth, nationAlpha: a, seatWidth: 0, seatAlpha: 0,
+          colour: tone(mix(col(C.borders), faded, st.soft[i1])), nationWidth: LAYERS.borderWidth, nationAlpha: a, seatWidth: 0, seatAlpha: 0,
         });
       }
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = st.outline ?? a;
       ctx.strokeStyle = mix(col(C.outline), faded, st.soft[i1]);
       ctx.lineWidth = LAYERS.outlineWidth;
       ctx.beginPath(); path(); ctx.stroke();
     }
 
-    // Legal & Knowledge: a light blue slab extruded from the layer below: its
-    // bottom sits on that layer, its top on this one, so it grows taller as it
-    // rises. No outlines. Each island's whole shape, sides and all, is one
-    // outline: its coast, with the stretches facing down the screen moved down
-    // to the bottom. Drawn solid, then laid down see-through.
+    // Legal & Knowledge: a thin light blue slice, `legalSlice` px thick (or,
+    // without it, a slab extruded from the layer below: its bottom sits on
+    // that layer, its top on this one, so it grows taller as it rises).
+    // An outline only with `legalOutline`. Each island's whole shape, sides and all, is one outline:
+    // its coast, with the stretches facing down the screen moved down by the
+    // thickness. Drawn solid, then laid down see-through.
     const i2 = STACK.indexOf('legal');
     if (st.alpha[i2] > 0.001) {
-      const L = C.legal, h = st.heights[i2] - st.heights[i2 - 1];
+      const L = C.legal, h = legalSlice ?? st.heights[i2];
       if (solo.width !== ctx.canvas.width || solo.height !== ctx.canvas.height) {
         solo.width = ctx.canvas.width; solo.height = ctx.canvas.height;
       }
@@ -154,23 +221,28 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
       }
       sctx.fillStyle = col(L.fill);
       sctx.fill();
+      if (legalOutline) {
+        sctx.strokeStyle = col(legalOutline);
+        sctx.lineWidth = LAYERS.outlineWidth;
+        sctx.lineJoin = 'round';
+        sctx.stroke();
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = st.alpha[i2];
       ctx.drawImage(solo, 0, 0);
     }
 
     // Representatives & Decision Makers: a dot per MP, lying on the layer,
-    // each with a very thin line down to the layer below, fading out as it
-    // goes down (in a few steps, each a little fainter). As Citizen Voices
-    // comes in, they slide left and fade out.
+    // each with a very thin line down to the base, fading out as it goes
+    // down (in a few steps, each a little fainter). As Citizen Voices comes
+    // in, they fade out.
     const i3 = STACK.indexOf('people');
-    if (st.alpha[i3] * (1 - st.gather) > 0.001 && dots.length) {
-      const Q = LAYERS.people, P = C.people, a = st.alpha[i3] * (1 - st.gather);
-      const slide = width * (phone ? dotsShiftPhone : dotsShift) * st.gather;   // (right, towards their name)
+    if (st.alpha[i3] > 0.001 && dots.length) {
+      const Q = LAYERS.people, P = C.people, a = st.alpha[i3];
       const s = projection.scale();
       const [tx, ty] = projection.translate();
       const r = Math.min(dotMax, Q.dotSize * spacing * s);   // dot radius before leaning back (px)
-      const up = st.heights[i3], drop = up - st.heights[i3 - 1];
+      const up = st.heights[i3], drop = up;
       // How many dots are in so far (see `build` above).
       let shown = Infinity;
       // It starts once the layer has settled in place, from no dots at all:
@@ -187,7 +259,7 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
         if (w <= 0) continue;
         const x = tx + d.x * s, y = ty + d.y * s;
         const [cx0, cy0] = tilt.point(x, y);
-        const cx = cx0 + slide, cy = cy0 - up;
+        const cx = cx0, cy = cy0 - up;
         if (cx < -r || cx > width + r || cy < -r - drop || cy > height + r) continue;
         // Leaning back squashes the dots; they keep some of their roundness.
         const rx = Math.abs(tilt.point(x + r, y)[0] - cx0);
@@ -229,16 +301,16 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
     // boundaries layer, more where more people live, fading as they go. Each
     // one loops on its own timer; where it starts changes every loop. Bigger
     // in the south (nearer), smaller in the north (further). Only once the
-    // dots have gone.
+    // dots have gone and the satellite map is back.
     const i4 = STACK.indexOf('voices');
     if (st.alpha[i4] * st.after > 0.001 && dots.length) {
       const V = LAYERS.voices, a = st.alpha[i4] * st.after * V.alpha;
       const s = projection.scale();
       const [tx, ty] = projection.translate();
       const seats = bounds?.spots;
-      const count = phone ? V.countPhone : V.count, size = phone ? V.sizePhone : V.size;
+      const count = Math.round((phone ? V.countPhone : V.count) * squareMore), size = phone ? V.sizePhone : V.size;
       const travel = st.gap * V.rise, t = now / 1000;
-      const base = st.heights[STACK.indexOf('boundaries')];
+      const base = slice ? st.top : st.heights[STACK.indexOf('boundaries')];
       let top = Infinity, bottom = -Infinity;   // the map's north and south on screen (for the depth)
       for (const p of rings) for (const [, y] of p) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -257,7 +329,9 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
         const jx = (rand(q, loop + 0.25) - 0.5) * spread, jy = (rand(q, loop + 0.75) - 0.5) * spread;
         const [x, y] = tilt.point(tx + (d.x + jx) * s, ty + (d.y + jy) * s);
         const near = clamp01((y - top) / (bottom - top));
-        const sz = size * (V.far + (V.near - V.far) * near);
+        // (each grows from `squareStart` to `squareEnd` times its size as it
+        // rises, fading out)
+        const sz = size * (V.far + (V.near - V.far) * near) * lerp(squareStart, squareEnd, u);
         // (fadeIn false: starts at full strength and only fades out)
         const life = V.fadeIn ? Math.sin(Math.PI * u) : Math.cos((Math.PI / 2) * u);
         ctx.globalAlpha = a * life;
@@ -268,7 +342,15 @@ export function createUkLayers({ shape, rotate, dotMax, dotsShift = 0.05, dotsSh
     ctx.globalAlpha = 1;
   }
 
-  return { state, draw };
+  return { state, draw, drawBands };
+}
+
+// Trace screen rings (lists of [x, y]) as closed shapes.
+function trace(c, rings) {
+  for (const p of rings) {
+    p.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+  }
 }
 
 // A steady random number from 0 to 1 for a pair of numbers (the same pair

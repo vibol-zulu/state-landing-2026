@@ -2,6 +2,10 @@
 // Satellite picture of the UK, shown inside the UK outline in section 2
 // (settings: `texture` in ./config.js).
 //
+// It matches the globe's look (`earth` in ./config.js; globe-scene.js picks
+// the picture and `look`): NASA Blue Marble, or a close-up of the atlas or
+// relief picture, or dots drawn here (dotsPicture, below).
+//
 // The picture (NASA Blue Marble) is a flat longitude/latitude grid, but the
 // globe is curved. So once, after the page loads, the picture is redrawn the
 // way the globe shows it when it faces the UK. That only has to happen once:
@@ -15,7 +19,7 @@
 
 const STRIP = 3;   // height of each strip when the map is tilted (screen px)
 
-export function createUkTexture({ src, bounds, rotate, shape, height, brightness = 1 }) {
+export function createUkTexture({ src, bounds, rotate, shape, height, brightness = 1, look = {} }) {
   let pic = null;       // the redrawn picture, once ready
   let box = null;       // where it sits on a globe of radius 1: { x, y, k } (k = picture px per unit)
 
@@ -27,7 +31,7 @@ export function createUkTexture({ src, bounds, rotate, shape, height, brightness
     const k = height / (y1 - y0 + pad * 2);
     const job = {
       src: new URL(src, document.baseURI).href,
-      bounds, rotate, brightness,
+      bounds, rotate, brightness, look,
       x: x0 - pad, y: y0 - pad, k,
       w: Math.ceil((x1 - x0 + pad * 2) * k),
       h: Math.ceil(height),
@@ -97,6 +101,35 @@ export function createUkTexture({ src, bounds, rotate, shape, height, brightness
     draw,
     get ready() { return !!pic; },
   };
+}
+
+// A picture of the land in `bounds` as an even grid of dots (the globe's
+// dots look), `gap` degrees apart, on the page colour. Returns a link to it.
+export async function dotsPicture({ land, bounds: [west, south, east, north], gap, size, colour, alpha, background, pxPerDeg = 200 }) {
+  const w = Math.round((east - west) * pxPerDeg), h = Math.round((north - south) * pxPerDeg);
+  const c = new OffscreenCanvas(w, h), g = c.getContext('2d');
+  // (the land, to test each dot against)
+  const proj = d3.geoEquirectangular().scale(pxPerDeg * 180 / Math.PI).translate([0, 0]);
+  const off = proj([west, north]);
+  proj.translate([-off[0], -off[1]]);
+  g.fillStyle = '#000';
+  g.beginPath(); d3.geoPath(proj, g)(land); g.fill();
+  const mask = g.getImageData(0, 0, w, h).data;
+  g.fillStyle = background; g.fillRect(0, 0, w, h);
+  g.globalAlpha = alpha; g.fillStyle = colour;
+  g.beginPath();
+  for (let lat = north - gap / 2; lat > south; lat -= gap) {
+    const step = gap / Math.cos(lat * Math.PI / 180);   // (even on the ground, not on the grid)
+    const r = (size * gap * pxPerDeg) / 2;
+    for (let lon = west + step / 2; lon < east; lon += step) {
+      const x = Math.round((lon - west) * pxPerDeg), y = Math.round((north - lat) * pxPerDeg);
+      if (mask[(y * w + x) * 4 + 3] < 128) continue;
+      g.moveTo(x + r * Math.cos(lat * Math.PI / 180), y);
+      g.ellipse(x, y, r * Math.cos(lat * Math.PI / 180), r, 0, 0, Math.PI * 2);
+    }
+  }
+  g.fill();
+  return URL.createObjectURL(await c.convertToBlob({ type: 'image/png' }));
 }
 
 // Where on Earth a point of the globe is: the reverse of what

@@ -43,6 +43,22 @@ html, body {
 }
 
 /* Optional timing readout: add ?debug to the URL. */
+/* Test button for the globe's look (only with ?earth=… in the address) */
+.earth-test {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 6px 12px;
+  font: 12px/1.4 var(--font);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
 .debug {
   position: fixed;
   left: 12px;
