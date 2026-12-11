@@ -175,7 +175,7 @@ export const CONFIG = {
     cards: false,               // hover cards on the dots (off for now; true brings them back)
     count: 650,                 // how many dots (one per MP)
     dotSize: 0.22,              // dot radius, as a share of the space between dots
-    dotFlat: 0.4,               // how flat the dots look on the tilted layer (0 = round, 1 = as flat as the layer)
+    dotFlat: 0,                 // how flat the dots look on the tilted layer (0 = round, 1 = as flat as the layer)
     hoverScale: 1.8,            // the dot under the pointer is this much bigger
     lineWidth: 0.5,             // lines down to the layer below (px)…
     lineAlpha: 0.15,            // …how strong at the top (they fade to nothing at the bottom)…
