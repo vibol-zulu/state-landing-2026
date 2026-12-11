@@ -873,6 +873,15 @@ export function createMapLayersScene({ root, scroll }) {
           onLayer();
           texture.draw(ctx, { scale: () => 1, translate: () => [0, 0] }, FLAT,
             () => trace(geo.outline, true), a, height);
+          // (lower contrast: its average colour laid over it)
+          if (CONFIG.textureSoften > 0) {
+            onLayer();
+            trace(geo.outline, true);
+            ctx.globalAlpha = a * CONFIG.textureSoften;
+            ctx.fillStyle = CONFIG.textureTone;
+            ctx.fill();
+            ctx.globalAlpha = a;
+          }
           screen();
         } else {
           // Soft warm tones per nation, with light lines between them.
