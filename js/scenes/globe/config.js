@@ -147,6 +147,10 @@ export const CONFIG = {
     heightPhone: 1800,                // for the closer look at the end of section 2; phones use less memory
     brightness: 1.1,                  // 1 = as supplied; higher = lighter
     skipOn: ['slow-2g', '2g', '3g'],  // connection types that skip it (only Chrome/Android report these)
+    voicesSoften: null,               // Citizen Voices: lower the picture's contrast by this much (0–1) as that
+                                      // layer comes in, keeping its overall tone (`voicesTone`, about the
+                                      // picture's average colour). null = as it is
+    voicesTone: null,
   },
 
   // Political boundaries on the Political & Civic Boundaries layer, in
@@ -173,6 +177,7 @@ export const CONFIG = {
     squareStart: 1,                   // …each grows from this many times section 5's square size…
     squareEnd: 1,                     // …to this many times it as it rises (and fades out; both 1: one size)…
     squareDepth: {                    // …and, for depth, fainter and paler the further north they are:
+      strength: 1,                    // all of them this many times as strong (up to full strength)
       alpha: 0.35,                    // strength in the far north (× their strength in the far south)
       pale: 0.5,                      // how far their colour turns towards `paleTo` in the far north (0–1)
       paleTo: '--pink-tint',
@@ -300,7 +305,7 @@ export const COUNTRIES = {
       ukHeadlineGap: 0.02,
       landed: ['ukmap', 0.73],        // a click stops while the dots are up (before they sink and Citizen
                                       // Voices replaces them); TIMELINE.landed otherwise
-      texture: { src: 'media/fr/satellite.jpg', bounds: [-6, 41, 10, 51.6] },
+      texture: { src: 'media/fr/satellite.jpg', bounds: [-6, 41, 10, 51.6], voicesSoften: 0.5, voicesTone: '#636546' },
       boundaries: { src: 'data/fr-constituencies.json' },   // 539 mainland circonscriptions, grouped by region
       layers: {
         raise: 0.11,
@@ -310,6 +315,7 @@ export const COUNTRIES = {
         labelAnchorLowest: true,      // the names line up with the mainland's lowest point (the Pyrenees coast)
         labelLift: -20,               // (below 0 = lower)
         labelLiftPhone: -6,
+        squareDepth: { strength: 1.6, alpha: 0.45, pale: 0.4, paleTo: '--pink-tint' },   // (stronger: they're harder to see here)
       },
     },
     groundLabel: 'Geography (France)',

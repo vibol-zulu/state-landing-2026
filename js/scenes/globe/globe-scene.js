@@ -573,6 +573,15 @@ export function createGlobeScene({ root, scroll, toast, notice }) {
     if (ukTexture && tex > 0.001) {
       upGround();
       ukTexture.draw(ctx, projection, tilt, () => path(ukShape), tex * a0, height);
+      // (Citizen Voices: lower contrast, by laying its average colour over it)
+      const T = CONFIG.texture;
+      if (T.voicesSoften && st?.swap > 0) {
+        ctx.globalAlpha = T.voicesSoften * st.swap * tex * a0;
+        ctx.fillStyle = T.voicesTone;
+        upGround();
+        ctx.beginPath(); path(ukShape); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
     }
     upGround();
 

@@ -341,7 +341,7 @@ export function createUkLayers({ shape, rotate, dotMax, count = LAYERS.people.co
           depth = lerp(squareDepth.alpha, 1, near);
           ctx.fillStyle = mix(pink, pale, squareDepth.pale * (1 - near));
         }
-        ctx.globalAlpha = a * life * depth;
+        ctx.globalAlpha = Math.min(1, a * life * depth * (squareDepth?.strength ?? 1));
         ctx.fillRect(x - sz / 2, y - base - u * travel - sz / 2, sz, sz);
       }
     }
