@@ -872,7 +872,7 @@ export function createMapLayersScene({ root, scroll }) {
         if (texture?.ready) {
           onLayer();
           texture.draw(ctx, { scale: () => 1, translate: () => [0, 0] }, FLAT,
-            () => trace(geo.outline, true), a, height);
+            () => trace(geo.outline, true), a * (CONFIG.textureOpacity ?? 1), height);
           // (lower contrast: its average colour laid over it)
           if (CONFIG.textureSoften > 0) {
             onLayer();

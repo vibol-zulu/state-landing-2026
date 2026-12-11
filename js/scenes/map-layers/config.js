@@ -73,7 +73,8 @@ export const CONFIG = {
   satellite: true,
   textureHeight: 1400,          // px tall…
   textureHeightPhone: 1000,     // …on phones
-  textureSoften: 0.5,           // lower the picture's contrast by this much (0 = as it is, 1 = flat colour)…
+  textureOpacity: 0.85,         // how strong the picture is (1 = solid; lower lets the layer show through)
+  textureSoften: 0,             // lower the picture's contrast by this much (0 = as it is, 1 = flat colour)…
   textureTone: '#2F331A',       // …keeping its overall tone (about the picture's average colour)
 
   // Colours: CSS variables from css/tokens.css, or plain colours.
